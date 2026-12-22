@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation"
 import { CameraIcon, LogOutIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { logoutAction } from "@/app/actions/auth"
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -178,10 +180,12 @@ export function ProfileDialog({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
+              onClick={async () => {
                 onOpenChange(false)
+                await logoutAction()
                 toast.success("Logged out")
                 router.push("/login")
+                router.refresh()
               }}
             >
               <LogOutIcon /> Log out

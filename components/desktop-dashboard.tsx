@@ -66,12 +66,6 @@ const ranges: { value: Range; label: string; from: string; months: number }[] = 
   { value: "year", label: "This year", from: "2026-01-01", months: 12 },
 ]
 
-function greeting(hour: number) {
-  if (hour < 12) return "Good morning"
-  if (hour < 17) return "Good afternoon"
-  return "Good evening"
-}
-
 type Filter = "all" | "paid" | "sent" | "overdue"
 
 /* ---------- Small building blocks ---------- */
@@ -199,8 +193,6 @@ export function DesktopDashboard() {
   const [, setVersion] = React.useState(0) // re-render after mutating the mock data
 
   const [range, setRange] = React.useState<Range>("year")
-  const [hello, setHello] = React.useState("Hello") // real clock only after mount (no SSR mismatch)
-  React.useEffect(() => setHello(greeting(new Date().getHours())), [])
   const late = getOverdueInvoices() // live line is range-independent, like the bell
   // Needs attention ignores the date range, like the live line above.
   const attention = getAttention(allInvoices)
@@ -260,7 +252,7 @@ export function DesktopDashboard() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">
-            {hello}, {currentUser.name.split(" ")[0]}
+            Hello, {currentUser.name.split(" ")[0]}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {late.length === 0

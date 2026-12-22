@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { signupAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -21,28 +22,38 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { validateSignup, type SignupErrors } from "@/lib/auth-validation"
 
-// UI only: no account is actually created yet.
 export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   const router = useRouter()
-  const [error, setError] = React.useState<{
-    field: "password" | "confirm"
-    message: string
-  }>()
+  const [pending, setPending] = React.useState(false)
+  const [fields, setFields] = React.useState<SignupErrors>({})
+  const [formError, setFormError] = React.useState<string>()
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    const password = String(data.get("password"))
-    if (password.length < 8)
-      return setError({
-        field: "password",
-        message: "Password must be at least 8 characters.",
-      })
-    if (password !== String(data.get("confirm-password")))
-      return setError({ field: "confirm", message: "Passwords don't match." })
-    setError(undefined)
+    const input = {
+      name: String(data.get("name")),
+      email: String(data.get("email")),
+      password: String(data.get("password")),
+      confirm: String(data.get("confirm-password")),
+    }
+    const local = validateSignup(input).errors
+    setFormError(undefined)
+    setFields(local)
+    if (Object.keys(local).length) return
+    setPending(true)
+    const res = await signupAction(input)
+    setPending(false)
+    if (!res.ok) {
+      setFields(res.fields ?? {})
+      setFormError(res.error)
+      return
+    }
+    toast.success("Account created")
     router.push("/")
+    router.refresh()
   }
 
   return (
@@ -56,7 +67,7 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       <CardContent>
         <form onSubmit={handleSubmit} noValidate>
           <FieldGroup>
-            <Field>
+            <Field data-invalid={!!fields.name}>
               <FieldLabel htmlFor="name">Full Name</FieldLabel>
               <Input
                 id="name"
@@ -64,10 +75,12 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 type="text"
                 placeholder="Your full name"
                 autoComplete="name"
+                aria-invalid={!!fields.name}
                 required
               />
+              {fields.name && <FieldError>{fields.name}</FieldError>}
             </Field>
-            <Field>
+            <Field data-invalid={!!fields.email}>
               <FieldLabel htmlFor="email">Email</FieldLabel>
               <Input
                 id="email"
@@ -75,32 +88,37 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 type="email"
                 placeholder="you@business.com"
                 autoComplete="email"
+                aria-invalid={!!fields.email}
                 required
               />
-              <FieldDescription>
-                We&apos;ll use this to contact you. We will not share your email
-                with anyone else.
-              </FieldDescription>
+              {fields.email ? (
+                <FieldError>{fields.email}</FieldError>
+              ) : (
+                <FieldDescription>
+                  We&apos;ll use this to contact you. We will not share your
+                  email with anyone else.
+                </FieldDescription>
+              )}
             </Field>
-            <Field data-invalid={error?.field === "password"}>
+            <Field data-invalid={!!fields.password}>
               <FieldLabel htmlFor="password">Password</FieldLabel>
               <Input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={error?.field === "password"}
+                aria-invalid={!!fields.password}
                 required
               />
-              {error?.field === "password" ? (
-                <FieldError>{error.message}</FieldError>
+              {fields.password ? (
+                <FieldError>{fields.password}</FieldError>
               ) : (
                 <FieldDescription>
                   Must be at least 8 characters long.
                 </FieldDescription>
               )}
             </Field>
-            <Field data-invalid={error?.field === "confirm"}>
+            <Field data-invalid={!!fields.confirm}>
               <FieldLabel htmlFor="confirm-password">
                 Confirm Password
               </FieldLabel>
@@ -109,11 +127,11 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 name="confirm-password"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={error?.field === "confirm"}
+                aria-invalid={!!fields.confirm}
                 required
               />
-              {error?.field === "confirm" ? (
-                <FieldError>{error.message}</FieldError>
+              {fields.confirm ? (
+                <FieldError>{fields.confirm}</FieldError>
               ) : (
                 <FieldDescription>
                   Please confirm your password.
@@ -122,7 +140,10 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
             </Field>
             <FieldGroup>
               <Field>
-                <Button type="submit">Create Account</Button>
+                {formError && <FieldError role="alert">{formError}</FieldError>}
+                <Button type="submit" disabled={pending}>
+                  {pending ? "Creating account…" : "Create Account"}
+                </Button>
                 <Button
                   variant="outline"
                   type="button"
