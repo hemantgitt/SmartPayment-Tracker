@@ -143,12 +143,18 @@ function ClientForm({
               type="tel"
               inputMode="tel"
               value={values.phone}
-              onChange={(e) => set("phone", e.target.value)}
+              onChange={(e) => set("phone", normalizePhone(e.target.value).slice(0, 10))}
+              maxLength={14}
               onBlur={() => blur("phone")}
               aria-invalid={!!show("phone")}
-              placeholder="98765 43210"
+              placeholder="10-digit mobile, e.g. 9876543210"
             />
             <FieldError>{show("phone")}</FieldError>
+            {!show("phone") && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {values.phone.length}/10 digits
+              </p>
+            )}
           </Field>
 
           <Field data-invalid={!!show("state")}>

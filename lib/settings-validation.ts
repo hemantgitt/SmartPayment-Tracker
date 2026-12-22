@@ -105,3 +105,21 @@ export function firstTabWithError(e: SettingsErrors): SettingsTab | null {
 export function tabHasError(e: SettingsErrors, tab: SettingsTab) {
   return TAB_FIELDS[tab].some((f) => !!e[f])
 }
+
+export type GstinStatus =
+  | { kind: "empty" }
+  | { kind: "typing"; length: number }
+  | { kind: "invalid-format" }
+  | { kind: "state-mismatch"; code: string; state: string }
+  | { kind: "ok"; state: string }
+
+/** Live GSTIN feedback: format first, then whether its first two digits match the chosen state. */
+export function gstinStatus(gstin: string, state: string): GstinStatus {
+  const g = gstin.trim().toUpperCase()
+  if (!g) return { kind: "empty" }
+  if (g.length < 15) return { kind: "typing", length: g.length }
+  if (!GSTIN_RE.test(g)) return { kind: "invalid-format" }
+  const code = INDIAN_STATES.find((s) => s.name === state)?.code
+  if (code && !g.startsWith(code)) return { kind: "state-mismatch", code, state }
+  return { kind: "ok", state }
+}

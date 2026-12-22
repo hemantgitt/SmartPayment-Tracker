@@ -219,12 +219,14 @@ export function TopNav() {
           </Button>
           <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
 
-          <Link
-            href="/dashboard/invoices/new"
-            className={buttonVariants({ className: "h-9" })}
-          >
-            <PlusIcon /> New invoice
-          </Link>
+          {!pathname.startsWith("/dashboard/settings") && (
+            <Link
+              href="/dashboard/invoices/new"
+              className={buttonVariants({ className: "h-9" })}
+            >
+              <PlusIcon /> New invoice
+            </Link>
+          )}
 
           <ThemeToggle variant="ghost" />
 

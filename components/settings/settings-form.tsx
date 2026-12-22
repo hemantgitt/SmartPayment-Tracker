@@ -1,10 +1,36 @@
 "use client"
 
 import * as React from "react"
-import { ImageIcon, Loader2Icon, UploadIcon, XIcon } from "lucide-react"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  Building2Icon,
+  CheckCircle2Icon,
+  EyeIcon,
+  FileTextIcon,
+  LandmarkIcon,
+  Loader2Icon,
+  TriangleAlertIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
-import { StickyActions } from "@/components/sticky-actions"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
+  ResponsiveSheet,
+  ResponsiveSheetDescription,
+  ResponsiveSheetHeader,
+  ResponsiveSheetTitle,
+} from "@/components/responsive-sheet"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -25,6 +51,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { GST_RATES } from "@/lib/invoice-calc"
+import { cn, initialsOf } from "@/lib/utils"
 import {
   business,
   INDIAN_STATES,
@@ -34,6 +61,7 @@ import {
 } from "@/lib/mock-data"
 import {
   firstTabWithError,
+  gstinStatus,
   NOTES_MAX,
   tabHasError,
   validateLogoFile,
@@ -64,21 +92,60 @@ function currentValues(): SettingsFormValues {
   }
 }
 
+type Setter = (f: keyof SettingsFormValues, v: string) => void
+
+const NAV: { value: SettingsTab; label: string; hint: string; icon: typeof Building2Icon }[] = [
+  { value: "business", label: "Business", hint: "Brand, tax and address", icon: Building2Icon },
+  { value: "bank", label: "Bank & UPI", hint: "How clients pay you", icon: LandmarkIcon },
+  { value: "invoice", label: "Invoice", hint: "Numbering and defaults", icon: FileTextIcon },
+]
+
 export function SettingsForm() {
-  const [values, setValues] = React.useState<SettingsFormValues>(currentValues)
+  const router = useRouter()
+  const pathname = usePathname()
+  const [saved, setSaved] = React.useState<SettingsFormValues>(currentValues)
+  const [values, setValues] = React.useState<SettingsFormValues>(saved)
   const [tab, setTab] = React.useState<SettingsTab>("business")
   const [submitted, setSubmitted] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [logoError, setLogoError] = React.useState<string>()
+  const [previewOpen, setPreviewOpen] = React.useState(false)
+  const [leaveTo, setLeaveTo] = React.useState<string | null>(null)
+
+  const dirty = JSON.stringify(values) !== JSON.stringify(saved)
 
   const errors = validateSettings(values)
   // Errors only show once the user has tried to save; then they update live.
   const err = (f: keyof SettingsFormValues) => (submitted ? errors[f] : undefined)
-  const set = (f: keyof SettingsFormValues, v: string) => setValues((prev) => ({ ...prev, [f]: v }))
+  const set: Setter = (f, v) => setValues((prev) => ({ ...prev, [f]: v }))
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (saving) return
+  // ---- Unsaved changes: browser close/refresh, and in-app links.
+  React.useEffect(() => {
+    if (!dirty) return
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+      const a = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null
+      if (!a || a.target === "_blank" || a.origin !== window.location.origin) return
+      if (a.pathname === window.location.pathname) return
+      e.preventDefault()
+      e.stopPropagation()
+      setLeaveTo(a.pathname + a.search)
+    }
+    window.addEventListener("beforeunload", beforeUnload)
+    document.addEventListener("click", onClick, true)
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload)
+      document.removeEventListener("click", onClick, true)
+    }
+  }, [dirty, pathname])
+
+  async function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault()
+    if (saving || !dirty) return
     setSubmitted(true)
     const bad = firstTabWithError(errors)
     if (bad) {
@@ -128,53 +195,100 @@ export function SettingsForm() {
       notes: clean.notes,
     })
     setValues(clean) // show the normalised values (uppercase GSTIN etc.)
+    setSaved(clean)
+    setSubmitted(false)
     setSaving(false)
     toast.success("Settings saved", {
       description: "Your invoices and previews now use these details.",
     })
   }
 
-  const tabBadge = (t: SettingsTab) =>
+  function discard() {
+    setValues(saved)
+    setSubmitted(false)
+    setLogoError(undefined)
+  }
+
+  const errorDot = (t: SettingsTab) =>
     submitted && tabHasError(errors, t) ? (
       <span className="size-1.5 rounded-full bg-destructive" aria-label="Has errors" />
     ) : null
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mx-auto flex w-full max-w-2xl flex-col gap-4 max-md:pb-20">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
-        <TabsList className="max-md:mb-4">
-          <TabsTrigger value="business">Business {tabBadge("business")}</TabsTrigger>
-          <TabsTrigger value="bank">Bank &amp; UPI {tabBadge("bank")}</TabsTrigger>
-          <TabsTrigger value="invoice">Invoice {tabBadge("invoice")}</TabsTrigger>
-        </TabsList>
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="grid items-start gap-5 max-md:pb-24 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_22rem]"
+    >
+      {/* Desktop: vertical nav with icons */}
+      <nav aria-label="Settings sections" className="hidden flex-col gap-1 lg:flex lg:sticky lg:top-20">
+        {NAV.map((n) => (
+          <button
+            key={n.value}
+            type="button"
+            onClick={() => setTab(n.value)}
+            aria-current={tab === n.value ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
+              tab === n.value
+                ? "bg-primary/10 font-medium text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <n.icon className="size-4 shrink-0" />
+            <span className="flex flex-1 flex-col">
+              {n.label}
+              <span className="text-xs font-normal text-muted-foreground">{n.hint}</span>
+            </span>
+            {errorDot(n.value)}
+          </button>
+        ))}
+      </nav>
 
-        <TabsContent value="business">
-          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
-            <CardHeader className="max-md:px-0">
-              <CardTitle>Business</CardTitle>
-              <CardDescription>Shown at the top of every invoice you send.</CardDescription>
-            </CardHeader>
-            <CardContent className="max-md:px-0">
-              <FieldGroup>
-                <LogoField
-                  logo={values.logo}
-                  error={logoError}
-                  onChange={(logo) => set("logo", logo)}
-                  onError={setLogoError}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="min-w-0">
+        {/* Phones and tablets: scrollable tabs + Preview button */}
+        <div className="flex items-center gap-2 max-lg:mb-4 lg:hidden">
+          <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <TabsList className="w-max">
+              {NAV.map((n) => (
+                <TabsTrigger key={n.value} value={n.value}>
+                  <n.icon /> {n.label} {errorDot(n.value)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+            <EyeIcon /> Preview
+          </Button>
+        </div>
+
+        <TabsContent value="business" className="flex flex-col gap-5">
+          <Section title="Brand" description="Shown at the top of every invoice you send.">
+            <FieldGroup>
+              <LogoField
+                logo={values.logo}
+                name={values.name}
+                error={logoError}
+                onChange={(logo) => set("logo", logo)}
+                onError={setLogoError}
+              />
+              <Field data-invalid={!!err("name")}>
+                <FieldLabel htmlFor="s-name">Business name</FieldLabel>
+                <Input
+                  id="s-name"
+                  value={values.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  aria-invalid={!!err("name")}
+                  autoComplete="organization"
                 />
+                <FieldError>{err("name")}</FieldError>
+              </Field>
+            </FieldGroup>
+          </Section>
 
-                <Field data-invalid={!!err("name")}>
-                  <FieldLabel htmlFor="s-name">Business name</FieldLabel>
-                  <Input
-                    id="s-name"
-                    value={values.name}
-                    onChange={(e) => set("name", e.target.value)}
-                    aria-invalid={!!err("name")}
-                    autoComplete="organization"
-                  />
-                  <FieldError>{err("name")}</FieldError>
-                </Field>
-
+          <Section title="Tax and address" description="Decides CGST + SGST or IGST on your invoices.">
+            <FieldGroup>
+              <div className="grid gap-4 md:grid-cols-2">
                 <Field data-invalid={!!err("state")}>
                   <FieldLabel htmlFor="s-state">State</FieldLabel>
                   <Select
@@ -197,50 +311,39 @@ export function SettingsForm() {
                     <FieldError>{err("state")}</FieldError>
                   ) : (
                     <FieldDescription>
-                      Clients in {values.state || "this state"} get CGST + SGST; clients elsewhere get IGST.
+                      Clients in {values.state || "this state"} get CGST + SGST; others get IGST.
                     </FieldDescription>
                   )}
                 </Field>
 
-                <Field data-invalid={!!err("gstin")}>
-                  <FieldLabel htmlFor="s-gstin">GSTIN</FieldLabel>
-                  <Input
-                    id="s-gstin"
-                    value={values.gstin}
-                    onChange={(e) => set("gstin", e.target.value.toUpperCase())}
-                    aria-invalid={!!err("gstin")}
-                    maxLength={15}
-                    className="font-mono"
-                    autoComplete="off"
-                  />
-                  <FieldError>{err("gstin")}</FieldError>
-                </Field>
+                <GstinField
+                  value={values.gstin}
+                  state={values.state}
+                  error={err("gstin")}
+                  onChange={(v) => set("gstin", v)}
+                />
+              </div>
 
-                <Field data-invalid={!!err("address")}>
-                  <FieldLabel htmlFor="s-address">Address</FieldLabel>
-                  <Textarea
-                    id="s-address"
-                    value={values.address}
-                    onChange={(e) => set("address", e.target.value)}
-                    aria-invalid={!!err("address")}
-                    rows={3}
-                    autoComplete="street-address"
-                  />
-                  <FieldError>{err("address")}</FieldError>
-                </Field>
-              </FieldGroup>
-            </CardContent>
-          </Card>
+              <Field data-invalid={!!err("address")}>
+                <FieldLabel htmlFor="s-address">Address</FieldLabel>
+                <Textarea
+                  id="s-address"
+                  value={values.address}
+                  onChange={(e) => set("address", e.target.value)}
+                  aria-invalid={!!err("address")}
+                  rows={3}
+                  autoComplete="street-address"
+                />
+                <FieldError>{err("address")}</FieldError>
+              </Field>
+            </FieldGroup>
+          </Section>
         </TabsContent>
 
         <TabsContent value="bank">
-          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
-            <CardHeader className="max-md:px-0">
-              <CardTitle>Bank &amp; UPI</CardTitle>
-              <CardDescription>Where clients should send payment. Printed on invoices.</CardDescription>
-            </CardHeader>
-            <CardContent className="max-md:px-0">
-              <FieldGroup>
+          <Section title="Bank & UPI" description="Where clients should send payment. Printed on invoices.">
+            <FieldGroup>
+              <div className="grid gap-4 md:grid-cols-2">
                 <Field data-invalid={!!err("accountName")}>
                   <FieldLabel htmlFor="s-acc-name">Account name</FieldLabel>
                   <Input
@@ -252,7 +355,6 @@ export function SettingsForm() {
                   />
                   <FieldError>{err("accountName")}</FieldError>
                 </Field>
-
                 <Field data-invalid={!!err("bankName")}>
                   <FieldLabel htmlFor="s-bank">Bank name</FieldLabel>
                   <Input
@@ -265,105 +367,95 @@ export function SettingsForm() {
                   />
                   <FieldError>{err("bankName")}</FieldError>
                 </Field>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field data-invalid={!!err("accountNumber")}>
-                    <FieldLabel htmlFor="s-acc-no">Account number</FieldLabel>
-                    <Input
-                      id="s-acc-no"
-                      inputMode="numeric"
-                      value={values.accountNumber}
-                      onChange={(e) => set("accountNumber", e.target.value)}
-                      aria-invalid={!!err("accountNumber")}
-                      className="font-mono"
-                      autoComplete="off"
-                    />
-                    <FieldError>{err("accountNumber")}</FieldError>
-                  </Field>
-
-                  <Field data-invalid={!!err("ifsc")}>
-                    <FieldLabel htmlFor="s-ifsc">IFSC</FieldLabel>
-                    <Input
-                      id="s-ifsc"
-                      value={values.ifsc}
-                      onChange={(e) => set("ifsc", e.target.value.toUpperCase())}
-                      aria-invalid={!!err("ifsc")}
-                      maxLength={11}
-                      className="font-mono"
-                      autoComplete="off"
-                    />
-                    <FieldError>{err("ifsc")}</FieldError>
-                  </Field>
-                </div>
-
-                <Field data-invalid={!!err("upiId")}>
-                  <FieldLabel htmlFor="s-upi">UPI ID (optional)</FieldLabel>
+                <Field data-invalid={!!err("accountNumber")}>
+                  <FieldLabel htmlFor="s-acc-no">Account number</FieldLabel>
                   <Input
-                    id="s-upi"
-                    value={values.upiId}
-                    onChange={(e) => set("upiId", e.target.value)}
-                    aria-invalid={!!err("upiId")}
-                    placeholder="name@okhdfcbank"
+                    id="s-acc-no"
+                    inputMode="numeric"
+                    value={values.accountNumber}
+                    onChange={(e) => set("accountNumber", e.target.value)}
+                    aria-invalid={!!err("accountNumber")}
                     className="font-mono"
                     autoComplete="off"
                   />
-                  {err("upiId") ? (
-                    <FieldError>{err("upiId")}</FieldError>
-                  ) : (
-                    <FieldDescription>Leave blank to hide UPI on invoices.</FieldDescription>
-                  )}
+                  <FieldError>{err("accountNumber")}</FieldError>
                 </Field>
-              </FieldGroup>
-            </CardContent>
-          </Card>
+                <Field data-invalid={!!err("ifsc")}>
+                  <FieldLabel htmlFor="s-ifsc">IFSC</FieldLabel>
+                  <Input
+                    id="s-ifsc"
+                    value={values.ifsc}
+                    onChange={(e) => set("ifsc", e.target.value.toUpperCase())}
+                    aria-invalid={!!err("ifsc")}
+                    maxLength={11}
+                    className="font-mono"
+                    autoComplete="off"
+                  />
+                  <FieldError>{err("ifsc")}</FieldError>
+                </Field>
+              </div>
+              <Field data-invalid={!!err("upiId")}>
+                <FieldLabel htmlFor="s-upi">UPI ID (optional)</FieldLabel>
+                <Input
+                  id="s-upi"
+                  value={values.upiId}
+                  onChange={(e) => set("upiId", e.target.value)}
+                  aria-invalid={!!err("upiId")}
+                  placeholder="name@okhdfcbank"
+                  className="font-mono"
+                  autoComplete="off"
+                />
+                {err("upiId") ? (
+                  <FieldError>{err("upiId")}</FieldError>
+                ) : (
+                  <FieldDescription>Leave blank to hide UPI on invoices.</FieldDescription>
+                )}
+              </Field>
+            </FieldGroup>
+          </Section>
         </TabsContent>
 
         <TabsContent value="invoice">
-          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
-            <CardHeader className="max-md:px-0">
-              <CardTitle>Invoice defaults</CardTitle>
-              <CardDescription>Applied when you create a new invoice. You can still change them per invoice.</CardDescription>
-            </CardHeader>
-            <CardContent className="max-md:px-0">
-              <FieldGroup>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field data-invalid={!!err("prefix")}>
-                    <FieldLabel htmlFor="s-prefix">Invoice number prefix</FieldLabel>
-                    <Input
-                      id="s-prefix"
-                      value={values.prefix}
-                      onChange={(e) => set("prefix", e.target.value.toUpperCase())}
-                      aria-invalid={!!err("prefix")}
-                      maxLength={8}
-                      className="font-mono"
-                      autoComplete="off"
-                    />
-                    {err("prefix") ? (
-                      <FieldError>{err("prefix")}</FieldError>
-                    ) : (
-                      <FieldDescription>
-                        Next invoice: {(values.prefix.trim() || "INV").toUpperCase()}-{new Date().getFullYear()}-0001
-                      </FieldDescription>
-                    )}
-                  </Field>
-
-                  <Field data-invalid={!!err("dueDays")}>
-                    <FieldLabel htmlFor="s-due">Default due days</FieldLabel>
-                    <Input
-                      id="s-due"
-                      inputMode="numeric"
-                      value={values.dueDays}
-                      onChange={(e) => set("dueDays", e.target.value)}
-                      aria-invalid={!!err("dueDays")}
-                    />
-                    {err("dueDays") ? (
-                      <FieldError>{err("dueDays")}</FieldError>
-                    ) : (
-                      <FieldDescription>Days after the issue date.</FieldDescription>
-                    )}
-                  </Field>
-                </div>
-
+          <Section
+            title="Invoice defaults"
+            description="Applied when you create a new invoice. You can still change them per invoice."
+          >
+            <FieldGroup>
+              <div className="grid gap-4 md:grid-cols-3">
+                <Field data-invalid={!!err("prefix")}>
+                  <FieldLabel htmlFor="s-prefix">Number prefix</FieldLabel>
+                  <Input
+                    id="s-prefix"
+                    value={values.prefix}
+                    onChange={(e) => set("prefix", e.target.value.toUpperCase())}
+                    aria-invalid={!!err("prefix")}
+                    maxLength={8}
+                    className="font-mono"
+                    autoComplete="off"
+                  />
+                  {err("prefix") ? (
+                    <FieldError>{err("prefix")}</FieldError>
+                  ) : (
+                    <FieldDescription>
+                      Next: {(values.prefix.trim() || "INV").toUpperCase()}-{new Date().getFullYear()}-0001
+                    </FieldDescription>
+                  )}
+                </Field>
+                <Field data-invalid={!!err("dueDays")}>
+                  <FieldLabel htmlFor="s-due">Default due days</FieldLabel>
+                  <Input
+                    id="s-due"
+                    inputMode="numeric"
+                    value={values.dueDays}
+                    onChange={(e) => set("dueDays", e.target.value)}
+                    aria-invalid={!!err("dueDays")}
+                  />
+                  {err("dueDays") ? (
+                    <FieldError>{err("dueDays")}</FieldError>
+                  ) : (
+                    <FieldDescription>Days after the issue date.</FieldDescription>
+                  )}
+                </Field>
                 <Field data-invalid={!!err("defaultGst")}>
                   <FieldLabel htmlFor="s-gst">Default GST %</FieldLabel>
                   <Select
@@ -371,7 +463,7 @@ export function SettingsForm() {
                     value={values.defaultGst}
                     onValueChange={(v) => set("defaultGst", v ?? "")}
                   >
-                    <SelectTrigger id="s-gst" className="w-full sm:w-48" aria-invalid={!!err("defaultGst")}>
+                    <SelectTrigger id="s-gst" className="w-full" aria-invalid={!!err("defaultGst")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -384,67 +476,258 @@ export function SettingsForm() {
                   </Select>
                   <FieldError>{err("defaultGst")}</FieldError>
                 </Field>
+              </div>
 
-                <Field data-invalid={!!err("notes")}>
-                  <FieldLabel htmlFor="s-notes">Default notes</FieldLabel>
-                  <Textarea
-                    id="s-notes"
-                    value={values.notes}
-                    onChange={(e) => set("notes", e.target.value)}
-                    aria-invalid={!!err("notes")}
-                    rows={4}
-                    placeholder="Payment terms, late fee policy, thank-you note…"
-                  />
-                  <div className="flex justify-between gap-2">
-                    <FieldError>{err("notes")}</FieldError>
-                    <span
-                      className={
-                        "ml-auto text-xs tabular-nums " +
-                        (values.notes.length > NOTES_MAX ? "text-destructive" : "text-muted-foreground")
-                      }
-                    >
-                      {values.notes.length}/{NOTES_MAX}
-                    </span>
-                  </div>
-                </Field>
-              </FieldGroup>
-            </CardContent>
-          </Card>
+              <Field data-invalid={!!err("notes")}>
+                <FieldLabel htmlFor="s-notes">Default notes</FieldLabel>
+                <Textarea
+                  id="s-notes"
+                  value={values.notes}
+                  onChange={(e) => set("notes", e.target.value)}
+                  aria-invalid={!!err("notes")}
+                  rows={4}
+                  placeholder="Payment terms, late fee policy, thank-you note…"
+                />
+                <div className="flex justify-between gap-2">
+                  <FieldError>{err("notes")}</FieldError>
+                  <span
+                    className={
+                      "ml-auto text-xs tabular-nums " +
+                      (values.notes.length > NOTES_MAX ? "text-destructive" : "text-muted-foreground")
+                    }
+                  >
+                    {values.notes.length}/{NOTES_MAX}
+                  </span>
+                </div>
+              </Field>
+            </FieldGroup>
+          </Section>
         </TabsContent>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4 hidden w-full lg:flex xl:hidden"
+          onClick={() => setPreviewOpen(true)}
+        >
+          <EyeIcon /> Preview invoice header
+        </Button>
       </Tabs>
 
-      <StickyActions className="flex justify-end">
-        <Button type="submit" disabled={saving} className="min-w-32 max-md:flex-1">
-          {saving ? (
-            <>
-              <Loader2Icon className="animate-spin" />
-              Saving…
-            </>
-          ) : (
-            "Save changes"
-          )}
-        </Button>
-      </StickyActions>
+      {/* Wide desktop: live preview beside the form */}
+      <aside className="hidden xl:sticky xl:top-20 xl:block">
+        <p className="mb-2 text-sm font-medium">Live preview</p>
+        <InvoiceHeaderPreview values={values} />
+      </aside>
+
+      <ResponsiveSheet open={previewOpen} onOpenChange={setPreviewOpen}>
+        <ResponsiveSheetHeader>
+          <ResponsiveSheetTitle>Invoice preview</ResponsiveSheetTitle>
+          <ResponsiveSheetDescription>How your details appear on invoices.</ResponsiveSheetDescription>
+        </ResponsiveSheetHeader>
+        <div className="px-4 pb-6">
+          <InvoiceHeaderPreview values={values} />
+        </div>
+      </ResponsiveSheet>
+
+      {/* Sticky save bar: only while something is changed */}
+      {dirty && (
+        <div
+          role="region"
+          aria-label="Unsaved changes"
+          className="fixed inset-x-0 bottom-(--bottom-nav-height) z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-4 md:mx-auto md:w-fit md:max-w-[calc(100vw-2rem)] md:rounded-full md:border md:px-4 md:py-2 md:shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="size-2 rounded-full bg-warning" />
+              Unsaved changes
+            </span>
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={discard} disabled={saving}>
+                Discard
+              </Button>
+              <Button type="submit" disabled={saving} className="min-w-28">
+                {saving ? (
+                  <>
+                    <Loader2Icon className="animate-spin" />
+                    Saving…
+                  </>
+                ) : (
+                  "Save changes"
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AlertDialog open={leaveTo !== null} onOpenChange={(o) => !o && setLeaveTo(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes. If you leave now, they will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                const to = leaveTo
+                setLeaveTo(null)
+                if (to) router.push(to)
+              }}
+            >
+              Leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
+  )
+}
+
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string
+  description: string
+  children: React.ReactNode
+}) {
+  return (
+    <Card className="max-md:rounded-2xl">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  )
+}
+
+function GstinField({
+  value,
+  state,
+  error,
+  onChange,
+}: {
+  value: string
+  state: string
+  error: string | undefined
+  onChange: (v: string) => void
+}) {
+  const status = gstinStatus(value, state)
+  const bad = status.kind === "invalid-format" || status.kind === "state-mismatch"
+  return (
+    <Field data-invalid={!!error || bad}>
+      <FieldLabel htmlFor="s-gstin">GSTIN</FieldLabel>
+      <Input
+        id="s-gstin"
+        value={value}
+        onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+        aria-invalid={!!error || bad}
+        maxLength={15}
+        className="font-mono"
+        autoComplete="off"
+        placeholder="29AAAPJ1234A1Z5"
+      />
+      {status.kind === "ok" ? (
+        <p className="flex items-center gap-1.5 text-xs text-success">
+          <CheckCircle2Icon className="size-3.5" /> Valid format, matches {status.state}
+        </p>
+      ) : status.kind === "invalid-format" ? (
+        <FieldError>Not a valid GSTIN format, e.g. 29AAAPJ1234A1Z5.</FieldError>
+      ) : status.kind === "state-mismatch" ? (
+        <FieldError>
+          <TriangleAlertIcon className="mr-1 inline size-3.5" />
+          Starts with a different state code: {status.state} is {status.code}.
+        </FieldError>
+      ) : error ? (
+        <FieldError>{error}</FieldError>
+      ) : (
+        <FieldDescription>
+          {status.kind === "typing" ? `${status.length}/15 characters` : "15 characters. First 2 digits = state code."}
+        </FieldDescription>
+      )}
+    </Field>
+  )
+}
+
+/** The top of an invoice, drawn from the form values as you type. Always light paper. */
+function InvoiceHeaderPreview({ values }: { values: SettingsFormValues }) {
+  return (
+    <div className="invoice-paper overflow-hidden rounded-2xl bg-card text-sm text-foreground shadow-sm ring-1 ring-black/5">
+      <div className="h-1.5 bg-primary" />
+      <div className="flex flex-col gap-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <LogoBadge logo={values.logo} name={values.name} className="size-12" />
+            <div className="min-w-0">
+              <p className="truncate text-base font-semibold">{values.name || "Business name"}</p>
+              <p className="text-xs break-words text-muted-foreground">{values.address || "Address"}</p>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">GSTIN {values.gstin || "—"}</p>
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-bold tracking-[0.12em] text-primary uppercase">Tax invoice</p>
+            <p className="text-xs tabular-nums">
+              {(values.prefix.trim() || "INV").toUpperCase()}-{new Date().getFullYear()}-0001
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl bg-muted p-3 text-xs">
+          <p className="mb-1 font-medium tracking-wide text-muted-foreground uppercase">Pay to</p>
+          <p>{values.accountName || "Account name"}</p>
+          <p className="text-muted-foreground">{values.bankName || "Bank"}</p>
+          <p className="font-mono text-muted-foreground">
+            {values.accountNumber || "Account no."} · {values.ifsc || "IFSC"}
+          </p>
+          {values.upiId.trim() && <p className="mt-1 font-mono">UPI {values.upiId.trim()}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function LogoBadge({ logo, name, className }: { logo: string; name: string; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10 font-semibold text-primary",
+        className
+      )}
+    >
+      {logo ? (
+        // Data URL from the file picker, so next/image has nothing to optimise.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt="Logo preview" className="size-full object-contain" />
+      ) : (
+        <span aria-hidden>{initialsOf(name || "?")}</span>
+      )}
+    </div>
   )
 }
 
 function LogoField({
   logo,
+  name,
   error,
   onChange,
   onError,
 }: {
   logo: string
+  name: string
   error: string | undefined
   onChange: (dataUrl: string) => void
   onError: (message: string | undefined) => void
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = React.useState(false)
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = "" // lets the same file be picked again
+  function readFile(file: File | undefined) {
     if (!file) return
     const problem = validateLogoFile(file)
     onError(problem ?? undefined)
@@ -458,34 +741,47 @@ function LogoField({
   return (
     <Field data-invalid={!!error}>
       <FieldLabel htmlFor="s-logo">Logo</FieldLabel>
-      <div className="flex items-center gap-4">
-        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground">
-          {logo ? (
-            // Data URL from the file picker, so next/image has nothing to optimise.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="Logo preview" className="size-full object-contain" />
-          ) : (
-            <ImageIcon className="size-6" />
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
-            <UploadIcon />
-            {logo ? "Change logo" : "Upload logo"}
-          </Button>
-          {logo && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                onChange("")
-                onError(undefined)
-              }}
-            >
-              <XIcon />
-              Remove
+      <div
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragging(false)
+          readFile(e.dataTransfer.files?.[0])
+        }}
+        className={cn(
+          "flex flex-wrap items-center gap-4 rounded-2xl border border-dashed p-4 transition-colors",
+          dragging ? "border-primary bg-primary/5" : "border-input"
+        )}
+      >
+        <LogoBadge logo={logo} name={name} className="size-16 text-lg" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            {dragging ? "Drop to upload" : "Drag and drop an image here, or"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
+              <UploadIcon />
+              {logo ? "Change logo" : "Upload logo"}
             </Button>
-          )}
+            {logo && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onChange("")
+                  onError(undefined)
+                }}
+              >
+                <XIcon />
+                Remove
+              </Button>
+            )}
+          </div>
         </div>
         <input
           ref={inputRef}
@@ -493,13 +789,19 @@ function LogoField({
           type="file"
           accept="image/png,image/jpeg,image/webp"
           className="sr-only"
-          onChange={handleFile}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = "" // lets the same file be picked again
+            readFile(file)
+          }}
         />
       </div>
       {error ? (
         <FieldError>{error}</FieldError>
       ) : (
-        <FieldDescription>PNG, JPG or WebP, up to 1 MB.</FieldDescription>
+        <FieldDescription>
+          {logo ? "" : "Initials are shown until you add a logo. "}PNG, JPG or WebP, up to 1 MB.
+        </FieldDescription>
       )}
     </Field>
   )
