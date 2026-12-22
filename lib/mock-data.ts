@@ -34,6 +34,8 @@ export type InvoiceLineItem = {
 
 export type Invoice = {
   id: string
+  /** Unguessable id used in the client-facing link /invoice/<publicId>. */
+  publicId: string
   clientId: string
   issueDate: string // ISO yyyy-mm-dd
   dueDate: string
@@ -48,8 +50,17 @@ export type Invoice = {
 export const business = {
   name: "Hemant Jha Consulting",
   email: "hemant@example.com",
+  phone: "9845012345",
+  address: "42, 5th Cross, Indiranagar, Bengaluru, Karnataka 560038",
   gstin: "29AAAPJ1234A1Z5",
   state: "Karnataka",
+  bank: {
+    accountName: "Hemant Jha Consulting",
+    bankName: "HDFC Bank, Indiranagar branch",
+    accountNumber: "50200012345678",
+    ifsc: "HDFC0000123",
+  },
+  upiId: "hemantjha@okhdfcbank",
 }
 
 export const currentUser = {
@@ -69,7 +80,7 @@ export const clients: Client[] = [
   { id: "c8", name: "Nykaa Fashion", email: "vendors@nykaa.example", phone: "9811088990", gstin: "07AAACN4321K1Z8", state: "Delhi" },
 ]
 
-export const invoices: Invoice[] = [
+const seedInvoices: Omit<Invoice, "publicId">[] = [
   { id: "INV-2026-0001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", amount: 185000, status: "paid" },
   { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-07-12", dueDate: "2026-07-27", amount: 92000, status: "paid" },
   { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-07-22", dueDate: "2026-08-06", amount: 140000, status: "paid" },
@@ -95,6 +106,19 @@ export const invoices: Invoice[] = [
   { id: "INV-2026-0023", clientId: "c8", issueDate: "2026-12-22", dueDate: "2027-01-21", amount: 112000, status: "draft" },
 ]
 
+/** Stable per-invoice id for the seed data, so public links survive reloads. */
+function seedPublicId(id: string) {
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (const ch of id) {
+    a = Math.imul(a ^ ch.charCodeAt(0), 0x01000193)
+    b = Math.imul(b + ch.charCodeAt(0), 0x85ebca6b) ^ (b >>> 13)
+  }
+  return (a >>> 0).toString(36).padStart(7, "0") + (b >>> 0).toString(36).padStart(7, "0")
+}
+
+export const invoices: Invoice[] = seedInvoices.map((i) => ({ ...i, publicId: seedPublicId(i.id) }))
+
 /** Next free number in the INV-<year>-<4 digits> sequence. */
 export function getNextInvoiceNumber(year = new Date().getFullYear()) {
   const prefix = `INV-${year}-`
@@ -104,9 +128,59 @@ export function getNextInvoiceNumber(year = new Date().getFullYear()) {
   return `${prefix}${String(last + 1).padStart(4, "0")}`
 }
 
-/** Adds an invoice to the in-memory mock data (lives until a full page reload). */
-export function addInvoice(invoice: Invoice) {
-  invoices.push(invoice)
+/** Random, hard-to-guess id for a new invoice's public link. */
+export function createPublicId() {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 14)
+}
+
+// ---- Mutations: the in-memory stand-in for a backend (lives until a full page reload) ----
+
+export function addInvoice(invoice: Omit<Invoice, "publicId">): Invoice {
+  const created = { ...invoice, publicId: createPublicId() }
+  invoices.push(created)
+  return created
+}
+
+export function updateInvoice(id: string, patch: Partial<Omit<Invoice, "id" | "publicId">>) {
+  const i = invoices.findIndex((inv) => inv.id === id)
+  if (i === -1) return undefined
+  invoices[i] = { ...invoices[i], ...patch }
+  return invoices[i]
+}
+
+export function deleteInvoice(id: string) {
+  const i = invoices.findIndex((inv) => inv.id === id)
+  if (i !== -1) invoices.splice(i, 1)
+}
+
+// ---- Lookups ----
+
+export const getInvoice = (id: string) => invoices.find((i) => i.id === id)
+
+/** What a client can open without logging in. Drafts haven't been sent, so they stay private. */
+export const getPublicInvoice = (publicId: string) =>
+  invoices.find((i) => i.publicId === publicId && i.status !== "draft")
+
+export const getClient = (id: string) => clients.find((c) => c.id === id)
+
+/** Same state as the business -> CGST + SGST, otherwise IGST. */
+export const isIntraState = (client: Client) => client.state === business.state
+
+/**
+ * Line items to show for an invoice. Seed invoices only store a total, so they
+ * are presented as a single 18% line that adds back up to that total.
+ */
+export function getInvoiceLineItems(inv: Invoice): InvoiceLineItem[] {
+  if (inv.lineItems?.length) return inv.lineItems
+  return [
+    {
+      description: "Professional services",
+      quantity: 1,
+      ratePaise: Math.round((inv.amount * 100) / 1.18),
+      discountPercent: 0,
+      gstPercent: 18,
+    },
+  ]
 }
 
 // ---- Derived values (computed from the data above so everything stays consistent) ----

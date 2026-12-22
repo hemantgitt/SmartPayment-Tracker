@@ -1,10 +1,11 @@
 "use client"
 
-import { CheckCircle2Icon } from "lucide-react"
+import Link from "next/link"
+import { CheckCircle2Icon, ExternalLinkIcon } from "lucide-react"
 
 import { InvoiceStatusBadge } from "@/components/invoice-status-badge"
 import { canMarkPaid } from "@/components/invoices/invoice-actions"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
@@ -71,7 +72,14 @@ export function InvoiceViewSheet({
                   Mark as paid
                 </Button>
               )}
-              <Button variant="outline" onClick={onClose}>
+              <Link
+                href={`/dashboard/invoices/${invoice.id}`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <ExternalLinkIcon />
+                Open full invoice
+              </Link>
+              <Button variant="ghost" onClick={onClose}>
                 Close
               </Button>
             </SheetFooter>

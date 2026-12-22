@@ -8,7 +8,7 @@ import { toast } from "sonner"
 
 import { DatePicker } from "@/components/invoices/date-picker"
 import { toISODate } from "@/components/invoices/date-range-filter"
-import { formatPaise, InvoicePreview } from "@/components/invoices/invoice-preview"
+import { InvoiceDocument } from "@/components/invoices/invoice-document"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { formatPaise } from "@/lib/format"
 import { calculateInvoice, GST_RATES, paiseToRupees } from "@/lib/invoice-calc"
 import {
   hasErrors,
@@ -35,7 +36,11 @@ import {
   addInvoice,
   business,
   clients,
+  getInvoiceLineItems,
   getNextInvoiceNumber,
+  isIntraState,
+  updateInvoice,
+  type Invoice,
   type InvoiceStatus,
 } from "@/lib/mock-data"
 
@@ -54,17 +59,41 @@ const newItem = (): LineItemFormValues => ({
   gst: "18",
 })
 
+/** 150000 -> "1500", 150050 -> "1500.50" (what the rate field shows). */
+const paiseToField = (paise: number) =>
+  paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2)
+
+function valuesFromInvoice(inv: Invoice): InvoiceFormValues {
+  return {
+    clientId: inv.clientId,
+    issueDate: inv.issueDate,
+    dueDate: inv.dueDate,
+    items: getInvoiceLineItems(inv).map((li) => ({
+      key: `item-${++keyCounter}`,
+      description: li.description,
+      quantity: String(li.quantity),
+      rate: paiseToField(li.ratePaise),
+      discount: String(li.discountPercent),
+      gst: String(li.gstPercent),
+    })),
+    notes: inv.notes ?? "",
+  }
+}
+
 function addDays(iso: string, days: number) {
   const [y, m, d] = iso.split("-").map(Number)
   return toISODate(new Date(y, m - 1, d + days))
 }
 
-export function InvoiceForm() {
+/** `invoice` set = edit that invoice; omitted = create a new one. */
+export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
+  const editing = !!invoice
 
   // Fixed for the lifetime of the page so it can't change while editing.
-  const [invoiceNumber] = React.useState(() => getNextInvoiceNumber())
+  const [invoiceNumber] = React.useState(() => invoice?.id ?? getNextInvoiceNumber())
   const [values, setValues] = React.useState<InvoiceFormValues>(() => {
+    if (invoice) return valuesFromInvoice(invoice)
     const today = toISODate(new Date())
     return {
       clientId: "",
@@ -75,16 +104,18 @@ export function InvoiceForm() {
     }
   })
   // Once the user picks a due date themselves, stop auto-moving it with the issue date.
-  const [dueEdited, setDueEdited] = React.useState(false)
+  const [dueEdited, setDueEdited] = React.useState(editing)
   const [submitted, setSubmitted] = React.useState(false)
 
   const client = clients.find((c) => c.id === values.clientId)
-  const intraState = client ? client.state === business.state : null
+  const intraState = client ? isIntraState(client) : null
 
   const totals = React.useMemo(
     () => calculateInvoice(values.items.map(toLineItemInput), intraState === true),
     [values.items, intraState]
   )
+
+  const previewItems = values.items.map((it) => ({ description: it.description, ...toLineItemInput(it) }))
 
   const errors = validateInvoice(values)
   const showErrors = submitted
@@ -102,19 +133,28 @@ export function InvoiceForm() {
       toast.error("Fix the highlighted fields to continue.")
       return
     }
-    addInvoice({
-      id: invoiceNumber,
+    const fields = {
       clientId: values.clientId,
       issueDate: values.issueDate,
       dueDate: values.dueDate,
       amount: paiseToRupees(totals.totalPaise),
-      status,
       lineItems: values.items.map((it) => ({
         description: it.description.trim(),
         ...toLineItemInput(it),
       })),
       notes: values.notes.trim() || undefined,
-    })
+    }
+
+    if (invoice) {
+      // Editing keeps the current status, except "Save & send" on a draft.
+      const next = status === "sent" && invoice.status === "draft" ? "sent" : invoice.status
+      updateInvoice(invoice.id, { ...fields, status: next })
+      toast.success(next === "sent" && invoice.status === "draft" ? `${invoice.id} sent` : `${invoice.id} updated`)
+      router.push(`/dashboard/invoices/${invoice.id}`)
+      return
+    }
+
+    addInvoice({ id: invoiceNumber, status, ...fields })
     toast.success(
       status === "draft" ? `${invoiceNumber} saved as draft` : `${invoiceNumber} sent`,
       {
@@ -126,6 +166,9 @@ export function InvoiceForm() {
     )
     router.push("/dashboard/invoices")
   }
+
+  const isDraft = !invoice || invoice.status === "draft"
+  const cancelHref = invoice ? `/dashboard/invoices/${invoice.id}` : "/dashboard/invoices"
 
   return (
     <form
@@ -288,25 +331,34 @@ export function InvoiceForm() {
         </Card>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Link href="/dashboard/invoices" className={buttonVariants({ variant: "ghost" })}>
+          <Link href={cancelHref} className={buttonVariants({ variant: "ghost" })}>
             Cancel
           </Link>
-          <Button type="button" variant="outline" onClick={() => save("draft")}>
-            Save draft
-          </Button>
-          <Button type="submit">Save &amp; send</Button>
+          {isDraft ? (
+            <>
+              <Button type="button" variant="outline" onClick={() => save("draft")}>
+                Save draft
+              </Button>
+              <Button type="submit">Save &amp; send</Button>
+            </>
+          ) : (
+            <Button type="button" onClick={() => save("draft")}>
+              Save changes
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
       <div className="min-w-0 lg:sticky lg:top-4">
         <h2 className="mb-2 text-sm font-medium text-muted-foreground">Preview</h2>
-        <InvoicePreview
-          invoiceNumber={invoiceNumber}
+        <InvoiceDocument
+          number={invoiceNumber}
+          status={invoice?.status ?? "draft"}
           client={client}
           issueDate={values.issueDate}
           dueDate={values.dueDate}
-          items={values.items}
+          items={previewItems}
           totals={totals}
           intraState={intraState}
           notes={values.notes}
