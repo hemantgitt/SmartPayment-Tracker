@@ -1,20 +1,37 @@
 import Link from "next/link"
-import { PlusIcon } from "lucide-react"
+import { ArrowLeftIcon, PlusIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 
 export function SiteHeader({
   title,
   showNewInvoice = true,
+  backHref,
 }: {
   title: string
   showNewInvoice?: boolean
+  /** Phones: show a back arrow to this page (sub-pages like New invoice). */
+  backHref?: string
 }) {
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur print:hidden">
       <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
+        {backHref && (
+          <Link
+            href={backHref}
+            aria-label="Back"
+            className={buttonVariants({
+              variant: "ghost",
+              size: "icon",
+              className: "-ml-2 md:hidden",
+            })}
+          >
+            <ArrowLeftIcon />
+          </Link>
+        )}
         <SidebarTrigger className="-ml-1 max-md:hidden" />
         <Separator
           orientation="vertical"
@@ -23,12 +40,15 @@ export function SiteHeader({
         <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold">
           {title}
         </h1>
+        <div className={showNewInvoice ? "ml-auto" : "ml-auto"}>
+          <ThemeToggle />
+        </div>
         {showNewInvoice && (
           <Link
             href="/dashboard/invoices/new"
             className={buttonVariants({
               size: "sm",
-              className: "ml-auto max-md:hidden",
+              className: "max-md:hidden",
             })}
           >
             <PlusIcon />

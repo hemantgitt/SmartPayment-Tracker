@@ -5,6 +5,7 @@ import {
   StatusBreakdown,
   UpcomingDue,
 } from "@/components/dashboard-widgets"
+import { MobileHome } from "@/components/mobile-home"
 import { MonthlyChart } from "@/components/chart-area-interactive"
 import { RecentInvoices } from "@/components/recent-invoices"
 import { SectionCards } from "@/components/section-cards"
@@ -20,8 +21,11 @@ export const metadata: Metadata = { title: "Dashboard" }
 export default function DashboardPage() {
   return (
     <>
-      <SiteHeader title="Dashboard" />
-      <div className="@container/main flex flex-1 flex-col gap-2.5 p-3 md:gap-3 md:p-4 lg:px-6 @4xl/main:h-[calc(100svh-var(--header-height)-1rem)] @4xl/main:min-h-[38rem] @4xl/main:flex-none @4xl/main:gap-4 @4xl/main:overflow-hidden">
+      <MobileHome />
+      <div className="max-md:hidden">
+        <SiteHeader title="Dashboard" />
+      </div>
+      <div className="@container/main flex flex-1 flex-col gap-2.5 p-3 max-md:hidden md:gap-3 md:p-4 lg:px-6 @4xl/main:h-[calc(100svh-var(--header-height)-1rem)] @4xl/main:min-h-[38rem] @4xl/main:flex-none @4xl/main:gap-4 @4xl/main:overflow-hidden">
         <SectionCards />
         <div className="flex flex-col gap-2.5 md:gap-3 @4xl/main:grid @4xl/main:min-h-0 @4xl/main:flex-1 @4xl/main:grid-cols-[minmax(0,1fr)_22rem] @4xl/main:gap-4">
           <div className="contents @4xl/main:flex @4xl/main:min-h-0 @4xl/main:flex-col @4xl/main:gap-4">

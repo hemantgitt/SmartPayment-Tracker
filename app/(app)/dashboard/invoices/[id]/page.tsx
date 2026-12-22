@@ -9,7 +9,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { id } = await params
   return (
     <>
-      <SiteHeader title="Invoice" showNewInvoice={false} />
+      <SiteHeader title="Invoice" showNewInvoice={false} backHref="/dashboard/invoices" />
       <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
         <InvoiceDetailView id={decodeURIComponent(id)} />
       </div>

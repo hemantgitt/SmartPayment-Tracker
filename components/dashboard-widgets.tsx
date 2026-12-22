@@ -146,7 +146,7 @@ export function UpcomingDue({ className }: { className?: string }) {
 
 const statusConfig = {
   paid: { label: "Paid", color: "var(--success)" },
-  sent: { label: "Pending", color: "var(--info)" },
+  sent: { label: "Pending", color: "var(--warning)" },
   overdue: { label: "Overdue", color: "var(--destructive)" },
 } satisfies ChartConfig
 
