@@ -4,6 +4,7 @@ import type { NextAuthConfig } from "next-auth"
 const PUBLIC_PREFIXES = ["/login", "/signup", "/invoice/"]
 
 export const authConfig = {
+  trustHost: true, // the app runs behind Vercel's proxy; also lets `next start` work on localhost
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
   providers: [], // real providers are added in auth.ts
