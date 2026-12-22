@@ -9,6 +9,8 @@ import { toast } from "sonner"
 import { ClientAvatar } from "@/components/client-avatar"
 import { DatePicker } from "@/components/invoices/date-picker"
 import { toISODate } from "@/components/invoices/date-range-filter"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { cn } from "@/lib/utils"
 import { InvoiceDocument } from "@/components/invoices/invoice-document"
 import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -57,6 +59,7 @@ const gstItems = GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))
 const newItem = (key: string): LineItemFormValues => ({
   key,
   description: "",
+  hsn: "",
   quantity: "1",
   rate: "",
   discount: "0",
@@ -75,6 +78,7 @@ function valuesFromInvoice(inv: Invoice): InvoiceFormValues {
     items: getInvoiceLineItems(inv).map((li, i) => ({
       key: `item-${i + 1}`,
       description: li.description,
+      hsn: li.hsn ?? "",
       quantity: String(li.quantity),
       rate: paiseToField(li.ratePaise),
       discount: String(li.discountPercent),
@@ -115,6 +119,8 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   // Once the user picks a due date themselves, stop auto-moving it with the issue date.
   const [dueEdited, setDueEdited] = React.useState(editing)
   const [submitted, setSubmitted] = React.useState(false)
+  // Phones/tablets: one pane at a time. From lg the form and preview sit side by side.
+  const [pane, setPane] = React.useState<"form" | "preview">("form")
 
   const client = clients.find((c) => c.id === values.clientId)
   const intraState = client ? isIntraState(client) : null
@@ -127,6 +133,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
   const previewItems = values.items.map((it) => ({
     description: it.description,
+    hsn: it.hsn.trim(),
     ...toLineItemInput(it),
   }))
 
@@ -154,6 +161,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       amount: paiseToRupees(totals.totalPaise),
       lineItems: values.items.map((it) => ({
         description: it.description.trim(),
+        hsn: it.hsn.trim() || undefined,
         ...toLineItemInput(it),
       })),
       notes: values.notes.trim() || undefined,
@@ -204,180 +212,204 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       }}
       className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-20 lg:grid-cols-2 lg:gap-6"
     >
-      <div className="flex min-w-0 flex-col gap-5">
-        <Section
-          step={1}
-          title="Invoice details"
-          description="Who you're billing and when it's due."
-          aside={
-            <span className="rounded-full bg-muted px-3 py-1 font-mono text-xs text-muted-foreground">
-              {invoiceNumber}
-            </span>
-          }
-        >
-          <FieldGroup>
-            <Field data-invalid={showErrors && !!errors.clientId}>
-              <FieldLabel htmlFor="client">Client</FieldLabel>
-              <Select
-                items={clientItems}
-                value={values.clientId || null}
-                onValueChange={(v) => patch({ clientId: v ?? "" })}
-              >
-                <SelectTrigger
-                  id="client"
-                  className="w-full"
-                  aria-invalid={showErrors && !!errors.clientId}
-                >
-                  <SelectValue placeholder="Select a client" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {showErrors && <FieldError>{errors.clientId}</FieldError>}
-              {client && (
-                <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
-                  <ClientAvatar name={client.name} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{client.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">
-                      {client.email}
-                    </p>
-                  </div>
-                  <CheckCircle2Icon className="size-6 shrink-0 text-primary" />
-                </div>
-              )}
-              {client && (
-                <p className="text-xs text-muted-foreground">
-                  {client.state} ·{" "}
-                  {intraState
-                    ? "same state as you, so CGST + SGST applies."
-                    : `different state from ${business.state}, so IGST applies.`}
-                </p>
-              )}
-            </Field>
+      <ToggleGroup
+        spacing={0}
+        value={[pane]}
+        onValueChange={(v) => v[0] && setPane(v[0] as "form" | "preview")}
+        aria-label="Form or preview"
+        className="w-full gap-0.5 rounded-full bg-muted p-0.5 lg:hidden"
+      >
+        {(["form", "preview"] as const).map((p) => (
+          <ToggleGroupItem
+            key={p}
+            value={p}
+            className="h-9 flex-1 rounded-full! text-sm text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+          >
+            {p === "form" ? "Form" : "Preview"}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              <Field data-invalid={showErrors && !!errors.issueDate}>
-                <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
-                <DatePicker
-                  id="issue-date"
-                  value={values.issueDate}
-                  invalid={showErrors && !!errors.issueDate}
-                  onChange={(iso) =>
+      <div className="flex min-w-0 flex-col gap-5">
+        <div
+          className={cn(
+            "flex flex-col gap-5",
+            pane === "preview" && "max-lg:hidden"
+          )}
+        >
+          <Section
+            step={1}
+            title="Invoice details"
+            description="Who you're billing and when it's due."
+            aside={
+              <span className="rounded-full bg-muted px-3 py-1 font-mono text-xs text-muted-foreground">
+                {invoiceNumber}
+              </span>
+            }
+          >
+            <FieldGroup>
+              <Field data-invalid={showErrors && !!errors.clientId}>
+                <FieldLabel htmlFor="client">Client</FieldLabel>
+                <Select
+                  items={clientItems}
+                  value={values.clientId || null}
+                  onValueChange={(v) => patch({ clientId: v ?? "" })}
+                >
+                  <SelectTrigger
+                    id="client"
+                    className="w-full"
+                    aria-invalid={showErrors && !!errors.clientId}
+                  >
+                    <SelectValue placeholder="Select a client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {showErrors && <FieldError>{errors.clientId}</FieldError>}
+                {client && (
+                  <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
+                    <ClientAvatar name={client.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{client.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {client.email}
+                      </p>
+                    </div>
+                    <CheckCircle2Icon className="size-6 shrink-0 text-primary" />
+                  </div>
+                )}
+                {client && (
+                  <p className="text-xs text-muted-foreground">
+                    {client.state} ·{" "}
+                    {intraState
+                      ? "same state as you, so CGST + SGST applies."
+                      : `different state from ${business.state}, so IGST applies.`}
+                  </p>
+                )}
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                <Field data-invalid={showErrors && !!errors.issueDate}>
+                  <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
+                  <DatePicker
+                    id="issue-date"
+                    value={values.issueDate}
+                    invalid={showErrors && !!errors.issueDate}
+                    onChange={(iso) =>
+                      patch({
+                        issueDate: iso,
+                        ...(dueEdited
+                          ? {}
+                          : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
+                      })
+                    }
+                  />
+                  {showErrors && <FieldError>{errors.issueDate}</FieldError>}
+                </Field>
+                <Field data-invalid={showErrors && !!errors.dueDate}>
+                  <FieldLabel htmlFor="due-date">Due date</FieldLabel>
+                  <DatePicker
+                    id="due-date"
+                    value={values.dueDate}
+                    min={values.issueDate || undefined}
+                    invalid={showErrors && !!errors.dueDate}
+                    onChange={(iso) => {
+                      setDueEdited(true)
+                      patch({ dueDate: iso })
+                    }}
+                  />
+                  {showErrors && <FieldError>{errors.dueDate}</FieldError>}
+                </Field>
+              </div>
+            </FieldGroup>
+          </Section>
+
+          <Section
+            step={2}
+            title="Line items"
+            description="Rates are in ₹ and exclude GST."
+          >
+            <div className="flex flex-col gap-4">
+              {values.items.map((item, i) => (
+                <LineItemRow
+                  key={item.key}
+                  index={i}
+                  item={item}
+                  errors={showErrors ? errors.lineItems[i] : undefined}
+                  amount={totals.lines[i]?.totalPaise ?? 0}
+                  canRemove={values.items.length > 1}
+                  onChange={(p) => patchItem(item.key, p)}
+                  onRemove={() =>
                     patch({
-                      issueDate: iso,
-                      ...(dueEdited
-                        ? {}
-                        : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
+                      items: values.items.filter((it) => it.key !== item.key),
                     })
                   }
                 />
-                {showErrors && <FieldError>{errors.issueDate}</FieldError>}
-              </Field>
-              <Field data-invalid={showErrors && !!errors.dueDate}>
-                <FieldLabel htmlFor="due-date">Due date</FieldLabel>
-                <DatePicker
-                  id="due-date"
-                  value={values.dueDate}
-                  min={values.issueDate || undefined}
-                  invalid={showErrors && !!errors.dueDate}
-                  onChange={(iso) => {
-                    setDueEdited(true)
-                    patch({ dueDate: iso })
-                  }}
-                />
-                {showErrors && <FieldError>{errors.dueDate}</FieldError>}
-              </Field>
-            </div>
-          </FieldGroup>
-        </Section>
-
-        <Section
-          step={2}
-          title="Line items"
-          description="Rates are in ₹ and exclude GST."
-        >
-          <div className="flex flex-col gap-4">
-            {values.items.map((item, i) => (
-              <LineItemRow
-                key={item.key}
-                index={i}
-                item={item}
-                errors={showErrors ? errors.lineItems[i] : undefined}
-                amount={totals.lines[i]?.totalPaise ?? 0}
-                canRemove={values.items.length > 1}
-                onChange={(p) => patchItem(item.key, p)}
-                onRemove={() =>
+              ))}
+              {showErrors && errors.items && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errors.items}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="self-start rounded-full border-dashed bg-transparent max-md:w-full"
+                onClick={() =>
                   patch({
-                    items: values.items.filter((it) => it.key !== item.key),
+                    items: [
+                      ...values.items,
+                      newItem(`item-${++nextKey.current}`),
+                    ],
                   })
                 }
-              />
-            ))}
-            {showErrors && errors.items && (
-              <p role="alert" className="text-sm text-destructive">
-                {errors.items}
-              </p>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              className="self-start rounded-full border-dashed bg-transparent max-md:w-full"
-              onClick={() =>
-                patch({
-                  items: [
-                    ...values.items,
-                    newItem(`item-${++nextKey.current}`),
-                  ],
-                })
-              }
-            >
-              <PlusIcon />
-              Add new line
-            </Button>
-          </div>
-        </Section>
-
-        <TotalsSummary totals={totals} intraState={intraState} />
-
-        <Section
-          step={3}
-          title="Notes"
-          description="Optional. Shown at the bottom of the invoice."
-        >
-          <Field data-invalid={showErrors && !!errors.notes}>
-            <FieldLabel htmlFor="notes" className="sr-only">
-              Notes
-            </FieldLabel>
-            <Textarea
-              id="notes"
-              value={values.notes}
-              onChange={(e) => patch({ notes: e.target.value })}
-              aria-invalid={showErrors && !!errors.notes}
-              rows={3}
-              placeholder="Bank details, payment terms, thank-you note…"
-            />
-            <div className="flex justify-between gap-2">
-              <FieldError>{showErrors ? errors.notes : undefined}</FieldError>
-              <span
-                className={
-                  "ml-auto text-xs tabular-nums " +
-                  (values.notes.length > NOTES_MAX
-                    ? "text-destructive"
-                    : "text-muted-foreground")
-                }
               >
-                {values.notes.length}/{NOTES_MAX}
-              </span>
+                <PlusIcon />
+                Add new line
+              </Button>
             </div>
-          </Field>
-        </Section>
+          </Section>
 
+          <TotalsSummary totals={totals} intraState={intraState} />
+
+          <Section
+            step={3}
+            title="Notes"
+            description="Optional. Shown at the bottom of the invoice."
+          >
+            <Field data-invalid={showErrors && !!errors.notes}>
+              <FieldLabel htmlFor="notes" className="sr-only">
+                Notes
+              </FieldLabel>
+              <Textarea
+                id="notes"
+                value={values.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
+                aria-invalid={showErrors && !!errors.notes}
+                rows={3}
+                placeholder="Bank details, payment terms, thank-you note…"
+              />
+              <div className="flex justify-between gap-2">
+                <FieldError>{showErrors ? errors.notes : undefined}</FieldError>
+                <span
+                  className={
+                    "ml-auto text-xs tabular-nums " +
+                    (values.notes.length > NOTES_MAX
+                      ? "text-destructive"
+                      : "text-muted-foreground")
+                  }
+                >
+                  {values.notes.length}/{NOTES_MAX}
+                </span>
+              </div>
+            </Field>
+          </Section>
+        </div>
         <StickyActions className="flex flex-col-reverse gap-2 max-md:items-center sm:flex-row sm:justify-end">
           <div className="mr-auto min-w-0 md:hidden">
             <p className="text-xs text-muted-foreground">Total</p>
@@ -415,7 +447,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       </div>
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
-      <div className="min-w-0 lg:sticky lg:top-4">
+      <div
+        className={cn(
+          "min-w-0 lg:sticky lg:top-4",
+          pane === "form" && "max-lg:hidden"
+        )}
+      >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Live preview</h2>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -518,6 +555,20 @@ function LineItemRow({
           autoComplete="off"
         />
         <FieldError>{errors.description}</FieldError>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor={id("hsn")}>HSN / SAC (optional)</FieldLabel>
+        <Input
+          id={id("hsn")}
+          inputMode="numeric"
+          value={item.hsn}
+          onChange={(e) =>
+            onChange({ hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })
+          }
+          placeholder="998314"
+          autoComplete="off"
+        />
       </Field>
 
       <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">

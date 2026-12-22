@@ -1,3 +1,5 @@
+import { calculateInvoice } from "./invoice-calc.ts"
+
 // All mock data for the Paylane lives here (UI only, no backend yet).
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue"
@@ -26,6 +28,8 @@ export const INDIAN_STATES = [
 
 export type InvoiceLineItem = {
   description: string
+  /** HSN (goods) or SAC (services) code, optional. */
+  hsn?: string
   quantity: number
   ratePaise: number
   discountPercent: number
@@ -41,6 +45,8 @@ export type Invoice = {
   dueDate: string
   amount: number // INR, whole rupees (the payable total)
   status: InvoiceStatus
+  /** ISO date the invoice was paid (set when marked paid). */
+  paidDate?: string
   // Only present on invoices created through the new-invoice form.
   lineItems?: InvoiceLineItem[]
   notes?: string
@@ -68,20 +74,20 @@ export type Business = {
 }
 
 export const business: Business = {
-  name: "Paylane",
+  name: "Northwind Studio",
   logo: "",
-  email: "hemant@example.com",
+  email: "hello@northwindstudio.example",
   phone: "9845012345",
   address: "42, 5th Cross, Indiranagar, Bengaluru, Karnataka 560038",
   gstin: "29AAAPJ1234A1Z5",
   state: "Karnataka",
   bank: {
-    accountName: "Paylane",
-    bankName: "HDFC Bank, Indiranagar branch",
-    accountNumber: "50200012345678",
-    ifsc: "HDFC0000123",
+    accountName: "Northwind Studio",
+    bankName: "Sample Bank, Indiranagar branch",
+    accountNumber: "100200300400",
+    ifsc: "SAMP0001234",
   },
-  upiId: "hemantjha@okhdfcbank",
+  upiId: "northwind@sampleupi",
 }
 
 /** Defaults applied when creating a new invoice. */
@@ -121,21 +127,31 @@ export function updateCurrentUser(
 
 // Small demo data set: just enough to design with (every status, a few months, one unregistered client).
 export const clients: Client[] = [
-  { id: "c1", name: "Reliance Retail", email: "accounts@reliance-retail.example", phone: "9820012345", gstin: "27AABCR1234M1Z5", state: "Maharashtra" },
-  { id: "c2", name: "Tata Digital", email: "billing@tatadigital.example", phone: "9833098765", gstin: "27AAACT5678P1Z3", state: "Maharashtra" },
-  { id: "c3", name: "Infosys BPM", email: "ap@infosysbpm.example", phone: "9845011223", gstin: "29AABCI9012D1Z7", state: "Karnataka" },
-  { id: "c4", name: "Zomato Labs", email: "finance@zomatolabs.example", phone: "9810044556", gstin: "", state: "Haryana" },
+  { id: "c1", name: "Lotus Retail", email: "accounts@lotusretail.example", phone: "9820012345", gstin: "27AABCR1234M1Z5", state: "Maharashtra" },
+  { id: "c2", name: "Meridian Digital", email: "billing@meridiandigital.example", phone: "9833098765", gstin: "27AAACT5678P1Z3", state: "Maharashtra" },
+  { id: "c3", name: "Orchid BPM", email: "ap@orchidbpm.example", phone: "9845011223", gstin: "29AABCI9012D1Z7", state: "Karnataka" },
+  { id: "c4", name: "Saffron Labs", email: "finance@saffronlabs.example", phone: "9810044556", gstin: "", state: "Haryana" },
 ]
 
-const seedInvoices: Omit<Invoice, "publicId">[] = [
-  { id: "INV-2026-0001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", amount: 185000, status: "paid" },
-  { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-08-12", dueDate: "2026-08-27", amount: 92000, status: "paid" },
-  { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-09-22", dueDate: "2026-10-07", amount: 140000, status: "paid" },
-  { id: "INV-2026-0004", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", amount: 230000, status: "paid" },
-  { id: "INV-2026-0005", clientId: "c4", issueDate: "2026-11-02", dueDate: "2026-11-17", amount: 72000, status: "overdue" },
-  { id: "INV-2026-0006", clientId: "c2", issueDate: "2026-12-08", dueDate: "2027-01-07", amount: 260000, status: "sent" },
-  { id: "INV-2026-0007", clientId: "c3", issueDate: "2026-12-15", dueDate: "2027-01-14", amount: 145000, status: "sent" },
-  { id: "INV-2026-0008", clientId: "c4", issueDate: "2026-12-22", dueDate: "2027-01-21", amount: 48000, status: "draft" },
+const svc = (description: string, rupees: number, quantity = 1): InvoiceLineItem => ({
+  description,
+  hsn: "998314", // SAC: IT design and development services
+  quantity,
+  ratePaise: rupees * 100,
+  discountPercent: 0,
+  gstPercent: 18,
+})
+
+// Round rates; each invoice total is calculated from its items (same maths as the form).
+const seedInvoices: Omit<Invoice, "publicId" | "amount">[] = [
+  { id: "INV-2026-0001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", status: "paid", paidDate: "2026-07-18", lineItems: [svc("Website design & development", 100000), svc("Brand identity kit", 50000)] },
+  { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-08-12", dueDate: "2026-08-27", status: "paid", paidDate: "2026-08-25", lineItems: [svc("Monthly SEO retainer", 40000, 2)] },
+  { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-09-22", dueDate: "2026-10-07", status: "paid", paidDate: "2026-10-05", lineItems: [svc("Mobile app UI design", 100000), svc("Design review workshop", 20000)] },
+  { id: "INV-2026-0004", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", status: "paid", paidDate: "2026-10-17", lineItems: [svc("Backend API development", 150000), svc("Hosting setup", 40000)] },
+  { id: "INV-2026-0005", clientId: "c4", issueDate: "2026-11-02", dueDate: "2026-11-17", status: "overdue", lineItems: [svc("Social media campaign", 60000)] },
+  { id: "INV-2026-0006", clientId: "c2", issueDate: "2026-12-08", dueDate: "2027-01-07", status: "sent", lineItems: [svc("Website maintenance (annual)", 200000), svc("Content updates", 20000)] },
+  { id: "INV-2026-0007", clientId: "c3", issueDate: "2026-12-15", dueDate: "2027-01-14", status: "sent", lineItems: [svc("Data dashboard build", 100000), svc("Team training", 25000)] },
+  { id: "INV-2026-0008", clientId: "c4", issueDate: "2026-12-22", dueDate: "2027-01-21", status: "draft", lineItems: [svc("Logo refresh", 40000)] },
 ]
 
 /** Stable per-invoice id for the seed data, so public links survive reloads. */
@@ -149,7 +165,11 @@ function seedPublicId(id: string) {
   return (a >>> 0).toString(36).padStart(7, "0") + (b >>> 0).toString(36).padStart(7, "0")
 }
 
-export const invoices: Invoice[] = seedInvoices.map((i) => ({ ...i, publicId: seedPublicId(i.id) }))
+export const invoices: Invoice[] = seedInvoices.map((i) => ({
+  ...i,
+  amount: calculateInvoice(i.lineItems ?? [], false).totalPaise / 100,
+  publicId: seedPublicId(i.id),
+}))
 
 /** Next free number in the <prefix>-<year>-<4 digits> sequence. */
 export function getNextInvoiceNumber(year = new Date().getFullYear()) {

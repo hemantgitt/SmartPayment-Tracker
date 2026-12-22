@@ -4,6 +4,8 @@ export type LineItemFormValues = {
   /** Stable key for React lists; not validated. */
   key: string
   description: string
+  /** HSN/SAC code (optional). */
+  hsn: string
   quantity: string
   /** Rupees as typed, e.g. "1,250.50". */
   rate: string

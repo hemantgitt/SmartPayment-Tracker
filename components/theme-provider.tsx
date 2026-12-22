@@ -3,6 +3,18 @@
 import * as React from "react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
 
+/** Flip the theme with a ~300ms colour fade (CSS: .theme-fade in globals.css). */
+function useAnimatedTheme() {
+  const { resolvedTheme, setTheme } = useTheme()
+  const toggle = React.useCallback(() => {
+    const root = document.documentElement
+    root.classList.add("theme-fade")
+    setTheme(resolvedTheme === "dark" ? "light" : "dark")
+    window.setTimeout(() => root.classList.remove("theme-fade"), 400)
+  }, [resolvedTheme, setTheme])
+  return toggle
+}
+
 function ThemeProvider({
   children,
   ...props
@@ -12,7 +24,6 @@ function ThemeProvider({
       attribute="class"
       defaultTheme="system"
       enableSystem
-      disableTransitionOnChange
       {...props}
     >
       <ThemeHotkey />
@@ -35,7 +46,7 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 function ThemeHotkey() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const toggleTheme = useAnimatedTheme()
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -55,7 +66,7 @@ function ThemeHotkey() {
         return
       }
 
-      setTheme(resolvedTheme === "dark" ? "light" : "dark")
+      toggleTheme()
     }
 
     window.addEventListener("keydown", onKeyDown)
@@ -63,9 +74,9 @@ function ThemeHotkey() {
     return () => {
       window.removeEventListener("keydown", onKeyDown)
     }
-  }, [resolvedTheme, setTheme])
+  }, [toggleTheme])
 
   return null
 }
 
-export { ThemeProvider }
+export { ThemeProvider, useAnimatedTheme }

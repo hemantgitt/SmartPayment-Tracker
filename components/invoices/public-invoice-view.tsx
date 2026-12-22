@@ -1,12 +1,16 @@
 "use client"
 
-import { DownloadIcon } from "lucide-react"
+import { DownloadIcon, SmartphoneIcon } from "lucide-react"
 
-import { InvoiceDocument } from "@/components/invoices/invoice-document"
+import {
+  InvoiceDocument,
+  upiLink,
+} from "@/components/invoices/invoice-document"
 import { toDocumentProps } from "@/components/invoices/invoice-document-data"
 import { InvoiceNotFound } from "@/components/invoices/invoice-not-found"
-import { Button } from "@/components/ui/button"
-import { getPublicInvoice } from "@/lib/mock-data"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { calculateInvoice } from "@/lib/invoice-calc"
+import { getInvoiceLineItems, getPublicInvoice } from "@/lib/mock-data"
 
 export function PublicInvoiceView({ publicId }: { publicId: string }) {
   const invoice = getPublicInvoice(publicId)
@@ -21,15 +25,34 @@ export function PublicInvoiceView({ publicId }: { publicId: string }) {
       </div>
     )
 
+  const props = toDocumentProps(invoice)
+  const canPay = invoice.status === "sent" || invoice.status === "overdue"
+  const totalPaise = calculateInvoice(
+    getInvoiceLineItems(invoice),
+    props.intraState === true
+  ).totalPaise
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div className="flex justify-end print:hidden">
-        <Button onClick={() => window.print()}>
-          <DownloadIcon />
-          Download PDF
-        </Button>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-24 print:pb-0">
+      <InvoiceDocument {...props} />
+      {/* Sticky action bar (not part of the printed page) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/90 px-4 py-3 backdrop-blur print:hidden">
+        <div className="mx-auto flex max-w-3xl items-center justify-end gap-2">
+          <Button variant="outline" onClick={() => window.print()}>
+            <DownloadIcon />
+            Download PDF
+          </Button>
+          {canPay && (
+            <a
+              href={upiLink(invoice.id, totalPaise)}
+              className={buttonVariants()}
+            >
+              <SmartphoneIcon />
+              Pay now
+            </a>
+          )}
+        </div>
       </div>
-      <InvoiceDocument {...toDocumentProps(invoice)} />
     </div>
   )
 }

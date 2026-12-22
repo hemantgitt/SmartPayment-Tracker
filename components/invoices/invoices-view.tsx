@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -14,11 +15,7 @@ import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 
 import { ClientAvatar } from "@/components/client-avatar"
-import {
-  InvoiceStatusBadge,
-  InvoiceStatusDot,
-  statusLabel,
-} from "@/components/invoice-status-badge"
+import { InvoiceStatusPill, statusLabel } from "@/components/invoice-status-badge"
 import { InvoiceActions } from "@/components/invoices/invoice-actions"
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet"
 import {
@@ -36,13 +33,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { daysFromToday } from "@/components/dashboard/shared"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Empty,
   EmptyContent,
@@ -73,36 +65,54 @@ import {
   deleteInvoice,
   getClientName,
   invoices as initialInvoices,
+  MOCK_TODAY,
   updateInvoice,
   type Invoice,
   type InvoiceStatus,
 } from "@/lib/mock-data"
 
-const PAGE_SIZE = 7
+const PAGE_SIZE = 10
 
+// "unpaid" (pending + overdue) isn't a tab: it is set by the Outstanding summary card and by links.
 type Tab = "all" | "unpaid" | InvoiceStatus
 const TABS: { value: Tab; label: string }[] = [
   { value: "all", label: "All" },
-  { value: "draft", label: "Draft" },
-  { value: "sent", label: "Sent" },
-  { value: "unpaid", label: "Unpaid" },
-  { value: "paid", label: "Paid" },
+  { value: "sent", label: "Pending" },
   { value: "overdue", label: "Overdue" },
+  { value: "paid", label: "Paid" },
+  { value: "draft", label: "Draft" },
 ]
 
-const statusItems = TABS.map((t) => ({
-  value: t.value,
-  label: t.value === "all" ? "All statuses" : t.label,
-}))
+/** "in 16 days" / "35 days overdue" / "Paid on 4 Oct" under the due date. */
+function dueHint(inv: Invoice) {
+  if (inv.status === "draft") return null
+  if (inv.status === "paid")
+    return inv.paidDate
+      ? `Paid on ${new Date(inv.paidDate + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
+      : null
+  const d = daysFromToday(inv.dueDate)
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+  if (inv.status === "overdue" || d < 0) return `${days(Math.max(1, -d))} overdue`
+  return d === 0 ? "due today" : `in ${days(d)}`
+}
 
-function DueDate({ inv }: { inv: Invoice }) {
+function DueCell({ inv }: { inv: Invoice }) {
+  const hint = dueHint(inv)
+  const late = inv.status === "overdue"
   return (
-    <span
-      className={
-        inv.status === "overdue" ? "font-medium text-destructive" : undefined
-      }
-    >
-      {formatDate(inv.dueDate)}
+    <span className="flex flex-col">
+      <span className={late ? "font-medium text-destructive" : undefined}>
+        {formatDate(inv.dueDate)}
+      </span>
+      {hint && (
+        <span
+          className={
+            late ? "text-xs text-destructive/80" : "text-xs text-muted-foreground"
+          }
+        >
+          {hint}
+        </span>
+      )}
     </span>
   )
 }
@@ -166,9 +176,9 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   }
 
   function markPaid(inv: Invoice) {
-    updateInvoice(inv.id, { status: "paid" })
+    updateInvoice(inv.id, { status: "paid", paidDate: MOCK_TODAY })
     setList((prev) =>
-      prev.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i))
+      prev.map((i) => (i.id === inv.id ? { ...i, status: "paid", paidDate: MOCK_TODAY } : i))
     )
     setViewing(null)
     toast.success(`${inv.id} marked as paid`, {
@@ -193,263 +203,304 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
     />
   )
 
+  const router = useRouter()
+  const open = (inv: Invoice) => router.push(`/dashboard/invoices/${inv.id}`)
+
+  // Summary strip: totals over every invoice; clicking one filters the list.
+  const sumOf = (f: (i: Invoice) => boolean) => {
+    const l = list.filter(f)
+    return { amount: l.reduce((t, i) => t + i.amount, 0), count: l.length }
+  }
+  const summary: { tab: Tab; label: string; tone: string; data: ReturnType<typeof sumOf> }[] = [
+    { tab: "unpaid", label: "Outstanding", tone: "bg-warning", data: sumOf((i) => i.status === "sent" || i.status === "overdue") },
+    { tab: "overdue", label: "Overdue", tone: "bg-destructive", data: sumOf((i) => i.status === "overdue") },
+    { tab: "paid", label: "Paid", tone: "bg-success", data: sumOf((i) => i.status === "paid") },
+    { tab: "draft", label: "Draft", tone: "bg-muted-foreground", data: sumOf((i) => i.status === "draft") },
+  ]
+
   return (
     <>
-      <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
-        <CardHeader className="gap-4 max-md:px-0 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="max-md:hidden">Invoices</CardTitle>
-            <CardDescription>
-              {filtered.length} of {list.length}{" "}
-              {list.length === 1 ? "invoice" : "invoices"}
-            </CardDescription>
-          </div>
-          <Link
-            href="/dashboard/invoices/new"
-            className={buttonVariants({ className: "max-md:hidden" })}
-          >
-            <PlusIcon />
-            New invoice
-          </Link>
-        </CardHeader>
+      {/* Title + primary action. The page title itself lives in the app bar below xl. */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="hidden text-2xl font-semibold tracking-tight xl:block">
+            Invoices
+          </h1>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {hasFilters
+              ? `${filtered.length} of ${list.length}`
+              : list.length}{" "}
+            {list.length === 1 ? "invoice" : "invoices"}
+          </span>
+        </div>
+        <Link
+          href="/dashboard/invoices/new"
+          className={buttonVariants({ className: "max-md:hidden" })}
+        >
+          <PlusIcon />
+          New invoice
+        </Link>
+      </div>
 
-        <CardContent className="flex flex-col gap-4 max-md:px-0">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="relative sm:w-64">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search invoice or client…"
-                aria-label="Search invoices"
-                className="pl-8"
-              />
-            </div>
-            {/* Phones and small tablets: status chips you can swipe through */}
-            <div
-              role="group"
-              aria-label="Filter by status"
-              className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1 md:hidden [&::-webkit-scrollbar]:hidden"
+      {/* Summary strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {summary.map((c) => {
+          const active = tab === c.tab
+          return (
+            <button
+              key={c.tab}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setTab(active ? "all" : c.tab)}
+              className={`flex flex-col gap-1 rounded-2xl bg-card p-4 text-left shadow-sm ring-1 transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring ${active ? "ring-2 ring-primary" : "ring-foreground/5"}`}
             >
-              {statusItems.map((t) => (
-                <Button
-                  key={t.value}
-                  type="button"
-                  size="sm"
-                  variant={tab === t.value ? "default" : "outline"}
-                  aria-pressed={tab === t.value}
-                  onClick={() => setTab(t.value as Tab)}
-                  className={`shrink-0 rounded-full ${tab === t.value ? "bg-foreground text-background hover:bg-foreground/90" : ""}`}
-                >
-                  {t.value === "all" ? "All" : t.label}
-                  <span className="tabular-nums opacity-70">
-                    {count(t.value as Tab)}
-                  </span>
-                </Button>
+              <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className={`size-2 rounded-full ${c.tone}`} />
+                {c.label}
+              </span>
+              <span className="text-xl font-semibold tracking-tight tabular-nums">
+                {formatINR(c.data.amount)}
+              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {c.data.count} {c.data.count === 1 ? "invoice" : "invoices"}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* One toolbar row: status tabs, search, filters */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+        <ToggleGroup
+          spacing={0}
+          value={tab === "unpaid" ? [] : [tab]}
+          onValueChange={(v) => setTab((v[0] ?? "all") as Tab)}
+          aria-label="Filter by status"
+          className="max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {TABS.map((t) => (
+            <ToggleGroupItem
+              key={t.value}
+              value={t.value}
+              className="h-8 rounded-full! px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+            >
+              {t.label}
+              <span className="text-xs tabular-nums opacity-60">
+                {count(t.value)}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className="relative lg:ml-auto lg:w-60">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search invoice or client…"
+            aria-label="Search invoices"
+            className="pl-8"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:contents">
+          <Select
+            items={clientItems}
+            value={clientId}
+            onValueChange={(v) => setClientId(v ?? "all")}
+          >
+            <SelectTrigger
+              className="w-full lg:w-44"
+              aria-label="Filter by client"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {clientItems.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
               ))}
-            </div>
-            <Select
-              items={statusItems}
-              value={tab}
-              onValueChange={(v) => setTab((v ?? "all") as Tab)}
-            >
-              <SelectTrigger
-                className="w-full max-md:hidden sm:w-40"
-                aria-label="Filter by status"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statusItems.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                    <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
-                      {count(t.value)}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="grid grid-cols-2 gap-2 sm:contents">
-              <Select
-                items={clientItems}
-                value={clientId}
-                onValueChange={(v) => setClientId(v ?? "all")}
-              >
-                <SelectTrigger
-                  className="w-full sm:w-48"
-                  aria-label="Filter by client"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {clientItems.map((c) => (
-                    <SelectItem key={c.value} value={c.value}>
-                      {c.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <DateRangeFilter value={range} onChange={setRange} />
-            </div>
-            {hasFilters && (
-              <Button variant="ghost" onClick={clearFilters}>
-                <FilterXIcon />
+            </SelectContent>
+          </Select>
+          <DateRangeFilter value={range} onChange={setRange} />
+        </div>
+        {hasFilters && (
+          <Button variant="ghost" onClick={clearFilters}>
+            <FilterXIcon />
+            Clear
+          </Button>
+        )}
+      </div>
+
+      {filtered.length === 0 ? (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FileTextIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              {hasFilters ? "No matching invoices" : "No invoices yet"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {hasFilters
+                ? `No ${tab === "all" ? "" : (tab === "unpaid" ? "outstanding" : statusLabel(tab).toLowerCase()) + " "}invoices match your filters. Try changing or clearing them.`
+                : "Create your first invoice to start tracking payments."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            {hasFilters ? (
+              <Button variant="outline" onClick={clearFilters}>
                 Clear filters
               </Button>
+            ) : (
+              <Link href="/dashboard/invoices/new" className={buttonVariants()}>
+                <PlusIcon />
+                New invoice
+              </Link>
             )}
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <div className="rounded-3xl bg-card p-2 shadow-sm ring-1 ring-foreground/5 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none max-lg:ring-0">
+          {/* Desktop: table */}
+          <div className="hidden lg:block">
+            <Table>
+              <TableHeader className="[&_tr]:border-0">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Client</TableHead>
+                  <TableHead>Issued</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((inv) => {
+                  const name = getClientName(inv.clientId)
+                  return (
+                    <TableRow
+                      key={inv.id}
+                      onClick={() => open(inv)}
+                      className="cursor-pointer border-0 hover:bg-muted/60"
+                    >
+                      <TableCell className="rounded-l-2xl py-3 pl-4">
+                        <Link
+                          href={`/dashboard/invoices/${inv.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-3"
+                        >
+                          <ClientAvatar name={name} className="size-10" />
+                          <span className="flex flex-col">
+                            <span className="font-medium">{name}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {inv.id}
+                            </span>
+                          </span>
+                        </Link>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {formatDate(inv.issueDate)}
+                      </TableCell>
+                      <TableCell>
+                        <DueCell inv={inv} />
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatINR(inv.amount)}
+                      </TableCell>
+                      <TableCell>
+                        <InvoiceStatusPill status={inv.status} />
+                      </TableCell>
+                      <TableCell
+                        className="rounded-r-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {actions(inv)}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
           </div>
 
-          {filtered.length === 0 ? (
-            <Empty className="border border-dashed">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <FileTextIcon />
-                </EmptyMedia>
-                <EmptyTitle>
-                  {hasFilters ? "No matching invoices" : "No invoices yet"}
-                </EmptyTitle>
-                <EmptyDescription>
-                  {hasFilters
-                    ? `No ${tab === "all" ? "" : (tab === "unpaid" ? "unpaid" : statusLabel(tab).toLowerCase()) + " "}invoices match your filters. Try changing or clearing them.`
-                    : "Create your first invoice to start tracking payments."}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                {hasFilters ? (
-                  <Button variant="outline" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                ) : (
+          {/* Phones and tablets: compact cards. Tap a card to open the invoice. */}
+          <ul className="flex flex-col gap-2 lg:hidden">
+            {visible.map((inv) => {
+              const name = getClientName(inv.clientId)
+              const hint = dueHint(inv)
+              return (
+                <li
+                  key={inv.id}
+                  className="flex items-center gap-1 rounded-2xl bg-card pr-1 shadow-sm ring-1 ring-foreground/5"
+                >
                   <Link
-                    href="/dashboard/invoices/new"
-                    className={buttonVariants()}
+                    href={`/dashboard/invoices/${inv.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 active:bg-muted"
                   >
-                    <PlusIcon />
-                    New invoice
-                  </Link>
-                )}
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <>
-              {/* Desktop / tablet: table */}
-              <div className="hidden lg:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Invoice</TableHead>
-                      <TableHead>Client</TableHead>
-                      <TableHead>Issued</TableHead>
-                      <TableHead>Due</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="w-10">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visible.map((inv) => (
-                      <TableRow key={inv.id}>
-                        <TableCell className="font-medium tabular-nums">
-                          <Link
-                            href={`/dashboard/invoices/${inv.id}`}
-                            className="hover:underline"
-                          >
-                            {inv.id}
-                          </Link>
-                        </TableCell>
-                        <TableCell>{getClientName(inv.clientId)}</TableCell>
-                        <TableCell>{formatDate(inv.issueDate)}</TableCell>
-                        <TableCell>
-                          <DueDate inv={inv} />
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatINR(inv.amount)}
-                        </TableCell>
-                        <TableCell>
-                          <InvoiceStatusBadge status={inv.status} />
-                        </TableCell>
-                        <TableCell>{actions(inv)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Phones and tablets: compact rows. Tap a row to open the invoice. */}
-              <ul className="flex flex-col divide-y border-y lg:hidden">
-                {visible.map((inv) => (
-                  <li key={inv.id} className="flex items-center gap-1">
-                    <Link
-                      href={`/dashboard/invoices/${inv.id}`}
-                      className="flex min-w-0 flex-1 items-center gap-3 py-3 active:bg-muted"
-                    >
-                      <ClientAvatar name={getClientName(inv.clientId)} />
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span className="flex min-w-0 items-baseline gap-1.5">
-                            <span className="truncate font-semibold">
-                              {getClientName(inv.clientId)}
-                            </span>
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              #{inv.id.slice(-4)}
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-semibold tabular-nums">
-                            {formatINR(inv.amount)}
-                          </span>
-                        </span>
-                        <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                          <span className="truncate tabular-nums">
-                            Due <DueDate inv={inv} />
-                          </span>
-                          <InvoiceStatusDot status={inv.status} />
-                        </span>
+                    <ClientAvatar name={name} className="size-10" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate font-semibold">{name}</span>
+                      <span className="truncate text-xs text-muted-foreground tabular-nums">
+                        #{inv.id.slice(-4)}
+                        {inv.status === "draft" ? "" : ` · Due ${formatDate(inv.dueDate)}`}
                       </span>
-                    </Link>
-                    {actions(inv)}
-                  </li>
-                ))}
-              </ul>
-
-              {filtered.length > PAGE_SIZE && (
-                <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-                  <p className="text-sm text-muted-foreground tabular-nums">
-                    Showing {firstIndex + 1}–{firstIndex + visible.length} of{" "}
-                    {filtered.length}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(page - 1)}
-                      disabled={page === 1}
-                    >
-                      <ChevronLeftIcon />
-                      Previous
-                    </Button>
-                    <span className="px-1 text-sm tabular-nums">
-                      Page {page} of {pageCount}
+                      {hint && (
+                        <span
+                          className={`truncate text-xs ${inv.status === "overdue" ? "text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {hint}
+                        </span>
+                      )}
                     </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(page + 1)}
-                      disabled={page === pageCount}
-                    >
-                      Next
-                      <ChevronRightIcon />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+                    <span className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="font-semibold tabular-nums">
+                        {formatINR(inv.amount)}
+                      </span>
+                      <InvoiceStatusPill status={inv.status} />
+                    </span>
+                  </Link>
+                  {actions(inv)}
+                </li>
+              )
+            })}
+          </ul>
+
+          {filtered.length > PAGE_SIZE && (
+            <div className="flex flex-col items-center justify-between gap-3 px-2 py-3 sm:flex-row lg:px-4">
+              <p className="text-sm text-muted-foreground tabular-nums">
+                Showing {firstIndex + 1}–{firstIndex + visible.length} of{" "}
+                {filtered.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(page - 1)}
+                  disabled={page === 1}
+                >
+                  <ChevronLeftIcon />
+                  Previous
+                </Button>
+                <span className="px-1 text-sm tabular-nums">
+                  Page {page} of {pageCount}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(page + 1)}
+                  disabled={page === pageCount}
+                >
+                  Next
+                  <ChevronRightIcon />
+                </Button>
+              </div>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
       <InvoiceViewSheet
         invoice={viewing}

@@ -2,12 +2,11 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { toast } from "sonner"
 import {
   AlertTriangleIcon,
-  ArrowDownRightIcon,
   ArrowUpRightIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  CheckIcon,
   EyeIcon,
   EyeOffIcon,
   HandCoinsIcon,
@@ -17,19 +16,38 @@ import {
   UsersIcon,
   WalletIcon,
 } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
-import { InvoiceStatusBadge } from "@/components/invoice-status-badge"
-import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
-import { formatDate, formatINR, formatINRCompact } from "@/lib/format"
+import { Button } from "@/components/ui/button"
+import { pageContainer } from "@/components/top-nav"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { formatINR, formatINRCompact } from "@/lib/format"
 import {
   clients,
+  currentUser,
   getClientName,
-  getDashboardStats,
   getMonthlyData,
-  invoices,
+  getOverdueInvoices,
+  invoices as allInvoices,
+  MOCK_TODAY,
+  updateInvoice,
+  type Invoice,
 } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
+import {
+  card,
+  Delta,
+  dueText,
+  getAttention,
+  remindOnWhatsApp,
+} from "@/components/dashboard/shared"
+import { RevenueCard } from "@/components/dashboard/revenue-card"
+import { RecentInvoicesCard } from "@/components/dashboard/recent-invoices-card"
 
 /* ---------- Numbers come from lib/mock-data (same source as the other pages) ---------- */
 const inr = formatINR
@@ -41,21 +59,22 @@ function change(cur: number, prev: number) {
   return { text: `${p > 0 ? "+" : ""}${p}%`, down: p < 0 }
 }
 
-type Filter = "all" | "paid" | "sent" | "overdue"
-// Same chips as the phone Home screen.
-const tabs: { value: Filter; label: string }[] = [
-  { value: "all", label: "All invoices" },
-  { value: "paid", label: "Paid" },
-  { value: "sent", label: "Pending" },
-  { value: "overdue", label: "Overdue" },
+type Range = "month" | "quarter" | "year"
+const ranges: { value: Range; label: string; from: string; months: number }[] = [
+  { value: "month", label: "This month", from: "2026-12-01", months: 1 },
+  { value: "quarter", label: "Last 3 months", from: "2026-10-01", months: 3 },
+  { value: "year", label: "This year", from: "2026-01-01", months: 12 },
 ]
 
-const chartConfig = {
-  value: { label: "Collected", color: "var(--primary)" },
-} satisfies ChartConfig
+function greeting(hour: number) {
+  if (hour < 12) return "Good morning"
+  if (hour < 17) return "Good afternoon"
+  return "Good evening"
+}
+
+type Filter = "all" | "paid" | "sent" | "overdue"
 
 /* ---------- Small building blocks ---------- */
-const card = "rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5"
 
 function IconBubble({
   icon: Icon,
@@ -73,60 +92,6 @@ function IconBubble({
     >
       <Icon className="size-4" />
     </span>
-  )
-}
-
-function Delta({
-  value,
-  label,
-  down,
-}: {
-  value: string
-  label: string
-  down?: boolean
-}) {
-  const Icon = down ? ArrowDownRightIcon : ArrowUpRightIcon
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-muted/70 py-1 pr-3 pl-1 text-sm">
-      <span
-        className={cn(
-          "flex size-5 items-center justify-center rounded-full text-white",
-          down ? "bg-destructive" : "bg-primary"
-        )}
-      >
-        <Icon className="size-3.5" />
-      </span>
-      <span
-        className={cn(
-          "font-medium",
-          down ? "text-destructive" : "text-primary"
-        )}
-      >
-        {value}
-      </span>
-      <span className="text-muted-foreground">{label}</span>
-    </span>
-  )
-}
-
-function Pill({
-  children,
-  className,
-}: {
-  children: React.ReactNode
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full bg-muted/70 px-4 py-2 text-sm font-medium",
-        className
-      )}
-    >
-      {children}
-      <ChevronDownIcon className="size-4" />
-    </button>
   )
 }
 
@@ -161,60 +126,163 @@ function Stat({
   )
 }
 
+/* ---------- Needs attention ---------- */
+function NeedsAttention({
+  items,
+  onMarkPaid,
+}: {
+  items: Invoice[]
+  onMarkPaid: (inv: Invoice) => void
+}) {
+  if (items.length === 0) return null
+  return (
+    <section
+      id="needs-attention"
+      aria-label="Needs attention"
+      className={cn(card, "scroll-mt-24")}
+    >
+      <div className="flex items-center gap-3 text-base font-medium">
+        <IconBubble icon={AlertTriangleIcon} />
+        Needs attention
+        <span className="text-sm font-normal text-muted-foreground">
+          {items.length} {items.length === 1 ? "invoice" : "invoices"}
+        </span>
+      </div>
+      <ul className="mt-3 divide-y">
+        {items.map((inv) => {
+          const late = inv.status === "overdue"
+          return (
+            <li
+              key={inv.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
+            >
+              <Link
+                href={`/dashboard/invoices/${inv.id}`}
+                className="min-w-0 flex-1"
+              >
+                <span className="block truncate font-medium">
+                  {getClientName(inv.clientId)}
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {inv.id} ·{" "}
+                  <span className={late ? "text-destructive" : undefined}>
+                    {dueText(inv)}
+                  </span>
+                </span>
+              </Link>
+              <span className="font-semibold tabular-nums">
+                {formatINR(inv.amount)}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => remindOnWhatsApp(inv)}
+                >
+                  <SendIcon /> Remind on WhatsApp
+                </Button>
+                <Button size="sm" onClick={() => onMarkPaid(inv)}>
+                  <CheckIcon /> Mark paid
+                </Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 /* ---------- Page ---------- */
 export function DesktopDashboard() {
-  const [tab, setTab] = React.useState<Filter>("all")
   const [hidden, setHidden] = React.useState(false)
+  const [, setVersion] = React.useState(0) // re-render after mutating the mock data
 
-  const s = getDashboardStats()
-  const months = getMonthlyData()
+  const [range, setRange] = React.useState<Range>("year")
+  const [hello, setHello] = React.useState("Hello") // real clock only after mount (no SSR mismatch)
+  React.useEffect(() => setHello(greeting(new Date().getHours())), [])
+  const late = getOverdueInvoices() // live line is range-independent, like the bell
+  // Needs attention ignores the date range, like the live line above.
+  const attention = getAttention(allInvoices)
+  const markPaid = (inv: Invoice) => {
+    const before = inv.status
+    const beforePaid = inv.paidDate
+    updateInvoice(inv.id, { status: "paid", paidDate: MOCK_TODAY })
+    setVersion((v) => v + 1)
+    toast.success(`${inv.id} marked as paid`, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          updateInvoice(inv.id, { status: before, paidDate: beforePaid })
+          setVersion((v) => v + 1)
+        },
+      },
+    })
+  }
+  const sendReminder = () => {
+    const first = attention[0]
+    if (!first) return toast("Nothing to remind: no overdue or upcoming invoices")
+    document
+      .getElementById("needs-attention")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+    remindOnWhatsApp(first)
+  }
+  const r = ranges.find((x) => x.value === range)!
+
+  // Everything on the dashboard reads from the invoices issued inside the range.
+  const invoices = allInvoices.filter(
+    (i) => i.issueDate >= r.from && i.issueDate <= MOCK_TODAY
+  )
+  const tot = (st: Filter) => {
+    const l = invoices.filter((i) => i.status === st)
+    return { amount: l.reduce((t, i) => t + i.amount, 0), count: l.length }
+  }
+  const s = {
+    revenue: tot("paid"),
+    pending: tot("sent"),
+    overdue: tot("overdue"),
+    clients: {
+      total: clients.length,
+      billedRecently: new Set(invoices.map((i) => i.clientId)).size,
+    },
+  }
+  const months = getMonthlyData().slice(-r.months)
   const last = months[months.length - 1]
-  const prev = months[months.length - 2]
+  const prev = months[months.length - 2] ?? { collected: 0 }
   const outstanding = s.pending.amount + s.overdue.amount
   const billed = s.revenue.amount + outstanding
   const share = (n: number) => (billed ? Math.round((n / billed) * 100) : 0)
   const collectedChange = change(last.collected, prev.collected)
-  const earning = months.map((m) => ({ month: m.month, value: m.collected }))
-  const peak = earning.reduce(
-    (m, d, i) => (d.value > earning[m].value ? i : m),
-    0
-  )
-  const recent = invoices
-    .filter((i) => i.status !== "draft")
-    .filter((i) => tab === "all" || i.status === tab)
-    .sort(
-      (a, b) =>
-        b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)
-    )
-    .slice(0, 5)
 
   return (
-    <div className="flex flex-col gap-5 p-4 pb-10 max-md:hidden lg:px-6">
+    <div className={cn(pageContainer, "flex flex-col gap-5 py-6 pb-10 max-md:hidden")}>
       {/* Title row */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">
-            Financial Overview
+          <h2 className="text-2xl font-semibold tracking-tight">
+            {hello}, {currentUser.name.split(" ")[0]}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Real-time financial insights to help you make informed decisions
+            {late.length === 0
+              ? "No invoices overdue"
+              : `${late.length} ${late.length === 1 ? "invoice" : "invoices"} overdue · ${inr(late.reduce((t, i) => t + i.amount, 0))}`}
           </p>
         </div>
-        {/* Hidden for now (Live Update + This Month):
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-2 text-sm">
-            <RadioIcon className="size-4 text-primary" /> Live Update
-          </span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-medium shadow-sm ring-1 ring-foreground/5"
-          >
-            <CalendarIcon className="size-4" /> This Month{" "}
-            <ChevronDownIcon className="size-4" />
-          </button>
-        </div>
-        */}
+        <Select value={range} onValueChange={(v) => v && setRange(v as Range)}>
+          <SelectTrigger className="w-40" aria-label="Date range">
+            <SelectValue>{r.label}</SelectValue>
+          </SelectTrigger>
+          <SelectContent align="end">
+            {ranges.map((x) => (
+              <SelectItem key={x.value} value={x.value}>
+                {x.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      <NeedsAttention items={attention} onMarkPaid={markPaid} />
 
       {/* Main grid */}
       <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
@@ -268,12 +336,13 @@ export function DesktopDashboard() {
               >
                 <PlusIcon className="size-4" /> New Invoice
               </Link>
-              <Link
-                href="/dashboard/invoices?status=overdue"
+              <button
+                type="button"
+                onClick={sendReminder}
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-muted/70 text-base"
               >
                 <SendIcon className="size-4" /> Send Reminder
-              </Link>
+              </button>
               <Link
                 href="/dashboard/clients"
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-muted/70 text-base"
@@ -283,63 +352,7 @@ export function DesktopDashboard() {
             </div>
           </section>
 
-          <section className={cn(card, "flex flex-1 flex-col")}>
-            <div className="flex items-start justify-between">
-              <h3 className="text-base font-medium">Total revenue · 2026</h3>
-              {/* <Pill>This Year</Pill> */}
-            </div>
-            <div className="mt-2 flex items-center gap-3">
-              <p className="text-4xl font-medium tracking-tight tabular-nums">
-                {inr(s.revenue.amount)}
-              </p>
-              <Delta
-                value={collectedChange.text}
-                label="vs Last Month"
-                down={collectedChange.down}
-              />
-            </div>
-            <ChartContainer
-              config={chartConfig}
-              className="mt-4 aspect-auto h-60 w-full flex-1"
-            >
-              <BarChart data={earning} margin={{ left: 0, right: 0, top: 22 }}>
-                <CartesianGrid vertical={false} strokeDasharray="4 4" />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickFormatter={formatINRCompact}
-                />
-                <Bar
-                  dataKey="value"
-                  isAnimationActive={false}
-                  label={({ x, y, width, index }) =>
-                    index === peak ? (
-                      <text
-                        x={Number(x) + Number(width) / 2}
-                        y={Number(y) - 6}
-                        textAnchor="middle"
-                        className="fill-primary text-sm"
-                      >
-                        {formatINRCompact(earning[peak].value)}
-                      </text>
-                    ) : (
-                      <g />
-                    )
-                  }
-                >
-                  {earning.map((_, i) => (
-                    <Cell
-                      key={i}
-                      fill="var(--primary)"
-                      fillOpacity={i === peak ? 0.9 : 0.08}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ChartContainer>
-          </section>
+          <RevenueCard />
         </div>
 
         {/* RIGHT: stats, net profit, report, goals */}
@@ -469,73 +482,11 @@ export function DesktopDashboard() {
             </div>
           </Link>
 
-          {/* Recent invoices, filtered by the chips (same as the phone Home) */}
-          <section className={cn(card, "col-span-2")}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-base font-medium">Recent invoices</h3>
-              <div
-                className="flex items-center gap-2"
-                role="tablist"
-                aria-label="Filter recent invoices"
-              >
-                {tabs.map((t) => (
-                  <button
-                    key={t.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === t.value}
-                    onClick={() => setTab(t.value)}
-                    className={cn(
-                      "h-9 rounded-full px-4 text-sm transition-colors",
-                      tab === t.value
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                        : "bg-card text-muted-foreground ring-1 ring-foreground/5 hover:text-foreground"
-                    )}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <ul className="mt-4 divide-y">
-              {recent.length === 0 && (
-                <li className="py-6 text-center text-sm text-muted-foreground">
-                  No invoices here.
-                </li>
-              )}
-              {recent.map((inv) => (
-                <li key={inv.id}>
-                  <Link
-                    href={`/dashboard/invoices/${inv.id}`}
-                    className="grid grid-cols-[1fr_auto_auto] items-center gap-4 py-3 transition-colors hover:bg-muted/40"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">
-                        {getClientName(inv.clientId)}
-                      </span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {inv.id} · {formatDate(inv.issueDate)}
-                      </span>
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                      {inr(inv.amount)}
-                    </span>
-                    <InvoiceStatusBadge status={inv.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link
-              href={
-                tab === "all"
-                  ? "/dashboard/invoices"
-                  : `/dashboard/invoices?status=${tab}`
-              }
-              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary"
-            >
-              View all <ChevronRightIcon className="size-4" />
-            </Link>
-          </section>
+          <RecentInvoicesCard
+            invoices={invoices}
+            onMarkPaid={markPaid}
+            className="col-span-2"
+          />
         </div>
       </div>
     </div>

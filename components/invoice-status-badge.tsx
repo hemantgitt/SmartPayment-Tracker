@@ -15,7 +15,7 @@ const config: Record<
     className: "text-muted-foreground",
   },
   sent: {
-    label: "Sent",
+    label: "Pending",
     variant: "secondary",
     className: "bg-warning/10 text-warning",
   },
@@ -56,6 +56,25 @@ export function InvoiceStatusDot({ status }: { status: InvoiceStatus }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-medium ${dotText[status]}`}
+    >
+      <span className={`size-1.5 rounded-full ${dotColor[status]}`} />
+      {config[status].label}
+    </span>
+  )
+}
+
+const pillBg: Record<InvoiceStatus, string> = {
+  draft: "bg-muted",
+  sent: "bg-warning/10",
+  paid: "bg-success/10",
+  overdue: "bg-destructive/10",
+}
+
+/** Soft pill with a leading dot, for list rows. */
+export function InvoiceStatusPill({ status }: { status: InvoiceStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${pillBg[status]} ${dotText[status]}`}
     >
       <span className={`size-1.5 rounded-full ${dotColor[status]}`} />
       {config[status].label}
