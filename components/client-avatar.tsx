@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { cn } from "@/lib/utils"
+import { cn, initialsOf } from "@/lib/utils"
 
 const tones = [
   "bg-primary/15 text-primary",
@@ -8,13 +8,6 @@ const tones = [
   "bg-info/15 text-info",
 ]
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("")
 
 /** Round initials avatar; the tint is stable per name so a client always looks the same. */
 export function ClientAvatar({
@@ -29,7 +22,7 @@ export function ClientAvatar({
   return (
     <Avatar className={cn("size-11", className)}>
       <AvatarFallback className={cn("text-sm font-semibold", tone)}>
-        {initials(name)}
+        {initialsOf(name)}
       </AvatarFallback>
     </Avatar>
   )

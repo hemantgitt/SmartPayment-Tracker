@@ -19,19 +19,13 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { initialsOf } from "@/lib/utils"
 import {
   CircleUserRoundIcon,
   EllipsisVerticalIcon,
   LogOutIcon,
 } from "lucide-react"
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("")
 
 export function NavUser({
   user,
@@ -56,7 +50,7 @@ export function NavUser({
             <Avatar className="size-8 rounded-lg grayscale">
               <AvatarImage src={user.avatar} alt={user.name} />
               <AvatarFallback className="rounded-lg">
-                {initials(user.name)}
+                {initialsOf(user.name)}
               </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
@@ -79,7 +73,7 @@ export function NavUser({
                   <Avatar className="size-8">
                     <AvatarImage src={user.avatar} alt={user.name} />
                     <AvatarFallback className="rounded-lg">
-                      {initials(user.name)}
+                      {initialsOf(user.name)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">

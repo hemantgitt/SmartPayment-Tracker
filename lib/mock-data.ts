@@ -68,7 +68,7 @@ export type Business = {
 }
 
 export const business: Business = {
-  name: "Hemant Jha Consulting",
+  name: "Paylane",
   logo: "",
   email: "hemant@example.com",
   phone: "9845012345",
@@ -76,7 +76,7 @@ export const business: Business = {
   gstin: "29AAAPJ1234A1Z5",
   state: "Karnataka",
   bank: {
-    accountName: "Hemant Jha Consulting",
+    accountName: "Paylane",
     bankName: "HDFC Bank, Indiranagar branch",
     accountNumber: "50200012345678",
     ifsc: "HDFC0000123",
@@ -108,7 +108,15 @@ export function updateInvoiceSettings(patch: Partial<InvoiceSettings>) {
 export const currentUser = {
   name: "Hemant Jha",
   email: "hemant@example.com",
-  avatar: "",
+  phone: "9845012345",
+  avatar: "", // data URL of the uploaded photo, or "" for initials
+}
+
+/** Edited from the profile dialog. The email is fixed, so it isn't accepted here. */
+export function updateCurrentUser(
+  patch: Partial<Pick<typeof currentUser, "name" | "phone" | "avatar">>
+) {
+  Object.assign(currentUser, patch)
 }
 
 // Small demo data set: just enough to design with (every status, a few months, one unregistered client).

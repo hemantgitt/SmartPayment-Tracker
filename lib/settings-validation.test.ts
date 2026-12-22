@@ -10,12 +10,12 @@ import {
 } from "./settings-validation.ts"
 
 const valid: SettingsFormValues = {
-  name: "Hemant Jha Consulting",
+  name: "Paylane",
   logo: "",
   gstin: "29AAAPJ1234A1Z5",
   address: "42, 5th Cross, Indiranagar, Bengaluru",
   state: "Karnataka",
-  accountName: "Hemant Jha Consulting",
+  accountName: "Paylane",
   bankName: "HDFC Bank",
   accountNumber: "50200012345678",
   ifsc: "HDFC0000123",
