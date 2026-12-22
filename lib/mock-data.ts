@@ -277,3 +277,40 @@ export function getRecentInvoices() {
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id))
     .slice(0, 8)
 }
+
+// ---- Dashboard widgets ----
+
+/** Fixed "today" for the demo data, so day counts don't drift with the real clock. */
+export const MOCK_TODAY = "2026-12-22"
+
+const daysBetween = (fromISO: string, toISO: string) =>
+  Math.round(
+    (new Date(toISO + "T00:00:00").getTime() - new Date(fromISO + "T00:00:00").getTime()) /
+      86400000
+  )
+
+/** Overdue invoices, longest overdue first, with how many days late they are. */
+export function getOverdueInvoices() {
+  return invoices
+    .filter((i) => i.status === "overdue")
+    .map((i) => ({ ...i, daysLate: Math.max(1, daysBetween(i.dueDate, MOCK_TODAY)) }))
+    .sort((a, b) => b.daysLate - a.daysLate)
+}
+
+/** Sent invoices that are due next, soonest first. */
+export function getUpcomingInvoices(limit = 3) {
+  return invoices
+    .filter((i) => i.status === "sent")
+    .map((i) => ({ ...i, dueInDays: daysBetween(MOCK_TODAY, i.dueDate) }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, limit)
+}
+
+/** Money split by status (drafts aren't billed yet, so they're left out). */
+export function getStatusBreakdown() {
+  return [
+    { status: "paid", label: "Paid", amount: sum(byStatus("paid")), count: byStatus("paid").length },
+    { status: "sent", label: "Pending", amount: sum(byStatus("sent")), count: byStatus("sent").length },
+    { status: "overdue", label: "Overdue", amount: sum(byStatus("overdue")), count: byStatus("overdue").length },
+  ]
+}

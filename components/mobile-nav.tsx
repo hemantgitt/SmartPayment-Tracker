@@ -27,7 +27,8 @@ const right = [
 function isActive(pathname: string, url: string) {
   if (url === "/") return pathname === "/"
   // "New invoice" has its own button, so it shouldn't light up "Invoices".
-  if (url === "/dashboard/invoices" && pathname.startsWith(NEW_INVOICE)) return false
+  if (url === "/dashboard/invoices" && pathname.startsWith(NEW_INVOICE))
+    return false
   return pathname === url || pathname.startsWith(url + "/")
 }
 

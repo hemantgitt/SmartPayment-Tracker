@@ -60,11 +60,7 @@ function ResponsiveSheet({
 const useMobile = () => React.useContext(MobileContext)
 
 function ResponsiveSheetHeader(props: React.ComponentProps<"div">) {
-  return useMobile() ? (
-    <DrawerHeader {...props} />
-  ) : (
-    <SheetHeader {...props} />
-  )
+  return useMobile() ? <DrawerHeader {...props} /> : <SheetHeader {...props} />
 }
 
 function ResponsiveSheetTitle(props: React.ComponentProps<typeof SheetTitle>) {

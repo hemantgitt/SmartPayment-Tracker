@@ -13,7 +13,7 @@ export function StickyActions({
     <div
       data-slot="sticky-actions"
       className={cn(
-        "max-md:fixed max-md:inset-x-0 max-md:bottom-(--bottom-nav-height) max-md:z-30 max-md:gap-2 max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur max-md:flex-row max-md:justify-end print:hidden",
+        "max-md:fixed max-md:inset-x-0 max-md:bottom-(--bottom-nav-height) max-md:z-30 max-md:flex-row max-md:justify-end max-md:gap-2 max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:backdrop-blur print:hidden",
         className
       )}
       {...props}

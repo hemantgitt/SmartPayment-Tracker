@@ -13,18 +13,23 @@ export function SiteHeader({
   showNewInvoice?: boolean
 }) {
   return (
-    <header className="flex h-(--header-height) print:hidden shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur">
+    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur print:hidden">
       <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
         <SidebarTrigger className="-ml-1 max-md:hidden" />
         <Separator
           orientation="vertical"
-          className="mx-2 h-4 data-vertical:self-auto max-md:hidden"
+          className="mx-2 h-4 max-md:hidden data-vertical:self-auto"
         />
-        <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold">{title}</h1>
+        <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold">
+          {title}
+        </h1>
         {showNewInvoice && (
           <Link
             href="/dashboard/invoices/new"
-            className={buttonVariants({ size: "sm", className: "ml-auto max-md:hidden" })}
+            className={buttonVariants({
+              size: "sm",
+              className: "ml-auto max-md:hidden",
+            })}
           >
             <PlusIcon />
             <span className="hidden sm:inline">New Invoice</span>

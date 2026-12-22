@@ -35,7 +35,9 @@ export function LoginForm({
   }
 
   const notAvailable = (what: string) => () =>
-    toast.info(`${what} isn't available yet.`, { description: "Use email and password for now." })
+    toast.info(`${what} isn't available yet.`, {
+      description: "Use email and password for now.",
+    })
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -70,15 +72,25 @@ export function LoginForm({
                     Forgot your password?
                   </button>
                 </div>
-                <Input id="password" type="password" autoComplete="current-password" required />
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
               </Field>
               <Field>
                 <Button type="submit">Login</Button>
-                <Button variant="outline" type="button" onClick={notAvailable("Google sign-in")}>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={notAvailable("Google sign-in")}
+                >
                   Login with Google
                 </Button>
                 <FieldDescription className="text-center">
-                  Don&apos;t have an account? <Link href="/signup">Sign up</Link>
+                  Don&apos;t have an account?{" "}
+                  <Link href="/signup">Sign up</Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>

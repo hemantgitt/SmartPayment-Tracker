@@ -17,6 +17,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
+import { cn } from "@/lib/utils"
 import { formatINR, formatINRCompact } from "@/lib/format"
 import { getMonthlyData } from "@/lib/mock-data"
 
@@ -25,20 +26,25 @@ const chartConfig = {
   collected: { label: "Collected", color: "var(--primary)" },
 } satisfies ChartConfig
 
-export function MonthlyChart() {
+export function MonthlyChart({ className }: { className?: string }) {
   const monthlyData = getMonthlyData()
   return (
-    <Card className="@container/card max-md:[--card-spacing:--spacing(3)]">
+    <Card
+      className={cn(
+        "@container/card max-md:[--card-spacing:--spacing(3)]",
+        className
+      )}
+    >
       <CardHeader>
         <CardTitle className="max-md:text-sm">Monthly Revenue</CardTitle>
         <CardDescription className="max-md:hidden">
           Invoiced vs collected, Jul – Dec 2026
         </CardDescription>
       </CardHeader>
-      <CardContent className="px-1 pt-0 sm:px-6 md:pt-6">
+      <CardContent className="px-1 pt-0 sm:px-6 md:pt-2 @4xl/main:min-h-0 @4xl/main:flex-1">
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-[150px] w-full md:h-[260px]"
+          className="aspect-auto h-[100px] w-full md:h-[170px] @4xl/main:h-full @4xl/main:min-h-32"
         >
           <AreaChart data={monthlyData} margin={{ left: 4, right: 16, top: 8 }}>
             <defs>

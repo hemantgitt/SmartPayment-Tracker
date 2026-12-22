@@ -25,14 +25,20 @@ import { Input } from "@/components/ui/input"
 // UI only: no account is actually created yet.
 export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
   const router = useRouter()
-  const [error, setError] = React.useState<{ field: "password" | "confirm"; message: string }>()
+  const [error, setError] = React.useState<{
+    field: "password" | "confirm"
+    message: string
+  }>()
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const password = String(data.get("password"))
     if (password.length < 8)
-      return setError({ field: "password", message: "Password must be at least 8 characters." })
+      return setError({
+        field: "password",
+        message: "Password must be at least 8 characters.",
+      })
     if (password !== String(data.get("confirm-password")))
       return setError({ field: "confirm", message: "Passwords don't match." })
     setError(undefined)
@@ -52,7 +58,14 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="name">Full Name</FieldLabel>
-              <Input id="name" name="name" type="text" placeholder="Your full name" autoComplete="name" required />
+              <Input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="Your full name"
+                autoComplete="name"
+                required
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -82,7 +95,9 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
               {error?.field === "password" ? (
                 <FieldError>{error.message}</FieldError>
               ) : (
-                <FieldDescription>Must be at least 8 characters long.</FieldDescription>
+                <FieldDescription>
+                  Must be at least 8 characters long.
+                </FieldDescription>
               )}
             </Field>
             <Field data-invalid={error?.field === "confirm"}>
@@ -100,7 +115,9 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
               {error?.field === "confirm" ? (
                 <FieldError>{error.message}</FieldError>
               ) : (
-                <FieldDescription>Please confirm your password.</FieldDescription>
+                <FieldDescription>
+                  Please confirm your password.
+                </FieldDescription>
               )}
             </Field>
             <FieldGroup>
