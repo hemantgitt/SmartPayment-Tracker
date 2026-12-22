@@ -228,3 +228,13 @@
     break-inside: avoid;
   }
 }
+
+/* Desktop (1200px+): top navigation replaces the sidebar. */
+@media (min-width: 1200px) {
+  [data-slot="sidebar"] { display: none !important; }
+  [data-slot="sidebar-inset"] {
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+}

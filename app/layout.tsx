@@ -9,10 +9,10 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: { default: "Smart Invoice", template: "%s · Smart Invoice" },
+  title: { default: "Paylane", template: "%s · Paylane" },
   description: "GST invoicing and payment tracking for small businesses.",
-  applicationName: "Smart Invoice",
-  appleWebApp: { capable: true, title: "Smart Invoice", statusBarStyle: "default" },
+  applicationName: "Paylane",
+  appleWebApp: { capable: true, title: "Paylane", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 }
 

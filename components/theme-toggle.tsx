@@ -22,7 +22,13 @@ const options = [
 const noopSubscribe = () => () => {}
 
 /** Light / Dark / System switcher. (Pressing "D" also flips light and dark.) */
-export function ThemeToggle() {
+export function ThemeToggle({
+  variant = "ghost",
+  className,
+}: {
+  variant?: "ghost" | "outline"
+  className?: string
+}) {
   const { theme, setTheme } = useTheme()
   const mounted = React.useSyncExternalStore(
     noopSubscribe,
@@ -32,7 +38,9 @@ export function ThemeToggle() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" />}>
+      <DropdownMenuTrigger
+        render={<Button variant={variant} size="icon" className={className} />}
+      >
         {/* Icon follows the resolved theme through CSS, so it never mismatches on load. */}
         <SunIcon className="dark:hidden" />
         <MoonIcon className="hidden dark:block" />

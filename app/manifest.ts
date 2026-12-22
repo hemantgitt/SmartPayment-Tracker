@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Smart Invoice",
-    short_name: "Invoice",
+    name: "Paylane",
+    short_name: "Paylane",
     description: "GST invoicing and payment tracking for small businesses.",
     id: "/",
     start_url: "/",

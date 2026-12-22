@@ -3,88 +3,129 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { cn } from "cn"
+import { Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
+import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
+  FieldSeparator,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-// UI only: there is no real authentication yet, so any valid-looking input signs in.
+// UI only: there is no real authentication yet, so any valid input signs in.
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter()
+  const [showPassword, setShowPassword] = React.useState(false)
+  const [errors, setErrors] = React.useState<{
+    email?: string
+    password?: string
+  }>({})
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    router.push("/")
+    const data = new FormData(e.currentTarget)
+    const email = String(data.get("email")).trim()
+    const password = String(data.get("password"))
+    const next: typeof errors = {}
+    if (!/^\S+@\S+\.\S+$/.test(email))
+      next.email = "Enter a valid email address."
+    if (password.length < 8)
+      next.password = "Password must be at least 8 characters."
+    setErrors(next)
+    if (Object.keys(next).length === 0) router.push("/")
   }
-
-  const notAvailable = (what: string) => () =>
-    toast.info(`${what} isn't available yet.`, {
-      description: "Use email and password for now.",
-    })
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
-        <CardHeader>
-          <CardTitle>Login to your account</CardTitle>
-          <CardDescription>
-            Enter your email below to login to your account
-          </CardDescription>
-        </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <FieldGroup>
-              <Field>
+              <div className="flex flex-col items-center gap-1 text-center">
+                <h1 className="text-2xl font-bold">Login to your account</h1>
+                <p className="text-sm text-balance text-muted-foreground">
+                  Enter your email below to login to your account
+                </p>
+              </div>
+              <Field data-invalid={!!errors.email || undefined}>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
                   placeholder="you@business.com"
                   autoComplete="email"
-                  required
+                  aria-invalid={!!errors.email}
                 />
+                {errors.email && <FieldError>{errors.email}</FieldError>}
               </Field>
-              <Field>
+              <Field data-invalid={!!errors.password || undefined}>
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   <button
                     type="button"
-                    onClick={notAvailable("Password reset")}
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                    onClick={() =>
+                      toast.info("Password reset isn't available yet.")
+                    }
+                    className="ml-auto text-sm underline-offset-4 hover:underline"
                   >
                     Forgot your password?
                   </button>
                 </div>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    className="pr-10"
+                    aria-invalid={!!errors.password}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+                {errors.password && <FieldError>{errors.password}</FieldError>}
               </Field>
               <Field>
                 <Button type="submit">Login</Button>
                 <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => router.push("/")}
+                >
+                  Try demo account
+                </Button>
+              </Field>
+              <FieldSeparator>Or continue with</FieldSeparator>
+              <Field>
+                <Button
                   variant="outline"
                   type="button"
-                  onClick={notAvailable("Google sign-in")}
+                  onClick={() =>
+                    toast.info("Google sign-in isn't available yet.")
+                  }
                 >
                   Login with Google
                 </Button>
