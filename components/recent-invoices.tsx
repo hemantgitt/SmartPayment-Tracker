@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge"
+import { InvoiceStatusBadge } from "@/components/invoice-status-badge"
 import {
   Card,
   CardContent,
@@ -15,20 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDate, formatINR } from "@/lib/format"
-import {
-  getClientName,
-  recentInvoices,
-  type InvoiceStatus,
-} from "@/lib/mock-data"
-
-const statusBadge: Record<
-  InvoiceStatus,
-  { label: string; variant: "default" | "secondary" | "destructive" }
-> = {
-  paid: { label: "Paid", variant: "default" },
-  pending: { label: "Pending", variant: "secondary" },
-  overdue: { label: "Overdue", variant: "destructive" },
-}
+import { getClientName, recentInvoices } from "@/lib/mock-data"
 
 export function RecentInvoices() {
   return (
@@ -51,7 +38,6 @@ export function RecentInvoices() {
           </TableHeader>
           <TableBody>
             {recentInvoices.map((inv) => {
-              const badge = statusBadge[inv.status]
               return (
                 <TableRow key={inv.id}>
                   <TableCell className="font-medium">{inv.id}</TableCell>
@@ -60,7 +46,7 @@ export function RecentInvoices() {
                   <TableCell className="hidden md:table-cell">{formatDate(inv.dueDate)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatINR(inv.amount)}</TableCell>
                   <TableCell>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                    <InvoiceStatusBadge status={inv.status} />
                   </TableCell>
                 </TableRow>
               )
