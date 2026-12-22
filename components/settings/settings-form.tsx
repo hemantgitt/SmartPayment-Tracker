@@ -142,19 +142,19 @@ export function SettingsForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="mx-auto flex w-full max-w-2xl flex-col gap-4 max-md:pb-20">
       <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
-        <TabsList>
+        <TabsList className="max-md:mb-4">
           <TabsTrigger value="business">Business {tabBadge("business")}</TabsTrigger>
           <TabsTrigger value="bank">Bank &amp; UPI {tabBadge("bank")}</TabsTrigger>
           <TabsTrigger value="invoice">Invoice {tabBadge("invoice")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="business">
-          <Card>
-            <CardHeader>
+          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+            <CardHeader className="max-md:px-0">
               <CardTitle>Business</CardTitle>
               <CardDescription>Shown at the top of every invoice you send.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:px-0">
               <FieldGroup>
                 <LogoField
                   logo={values.logo}
@@ -234,12 +234,12 @@ export function SettingsForm() {
         </TabsContent>
 
         <TabsContent value="bank">
-          <Card>
-            <CardHeader>
+          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+            <CardHeader className="max-md:px-0">
               <CardTitle>Bank &amp; UPI</CardTitle>
               <CardDescription>Where clients should send payment. Printed on invoices.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:px-0">
               <FieldGroup>
                 <Field data-invalid={!!err("accountName")}>
                   <FieldLabel htmlFor="s-acc-name">Account name</FieldLabel>
@@ -319,12 +319,12 @@ export function SettingsForm() {
         </TabsContent>
 
         <TabsContent value="invoice">
-          <Card>
-            <CardHeader>
+          <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+            <CardHeader className="max-md:px-0">
               <CardTitle>Invoice defaults</CardTitle>
               <CardDescription>Applied when you create a new invoice. You can still change them per invoice.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:px-0">
               <FieldGroup>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field data-invalid={!!err("prefix")}>

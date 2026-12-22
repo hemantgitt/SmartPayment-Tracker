@@ -13,10 +13,16 @@ import {
 import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 
-import { InvoiceStatusBadge, statusLabel } from "@/components/invoice-status-badge"
+import {
+  InvoiceStatusBadge,
+  statusLabel,
+} from "@/components/invoice-status-badge"
 import { InvoiceActions } from "@/components/invoices/invoice-actions"
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet"
-import { DateRangeFilter, toISODate } from "@/components/invoices/date-range-filter"
+import {
+  DateRangeFilter,
+  toISODate,
+} from "@/components/invoices/date-range-filter"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -72,11 +78,12 @@ import {
 
 const PAGE_SIZE = 7
 
-type Tab = "all" | InvoiceStatus
+type Tab = "all" | "unpaid" | InvoiceStatus
 const TABS: { value: Tab; label: string }[] = [
   { value: "all", label: "All" },
   { value: "draft", label: "Draft" },
   { value: "sent", label: "Sent" },
+  { value: "unpaid", label: "Unpaid" },
   { value: "paid", label: "Paid" },
   { value: "overdue", label: "Overdue" },
 ]
@@ -88,13 +95,18 @@ const statusItems = TABS.map((t) => ({
 
 function DueDate({ inv }: { inv: Invoice }) {
   return (
-    <span className={inv.status === "overdue" ? "font-medium text-destructive" : undefined}>
+    <span
+      className={
+        inv.status === "overdue" ? "font-medium text-destructive" : undefined
+      }
+    >
       {formatDate(inv.dueDate)}
     </span>
   )
 }
 
-export function InvoicesView() {
+export type { Tab as InvoiceTab }
+export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   const clientItems = [
     { value: "all", label: "All clients" },
     ...clients.map((c) => ({ value: c.id, label: c.name })),
@@ -102,10 +114,11 @@ export function InvoicesView() {
   // Newest first.
   const [list, setList] = React.useState<Invoice[]>(() =>
     [...initialInvoices].sort(
-      (a, b) => b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)
+      (a, b) =>
+        b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)
     )
   )
-  const [tab, setTab] = React.useState<Tab>("all")
+  const [tab, setTab] = React.useState<Tab>(initialTab)
   const [clientId, setClientId] = React.useState("all")
   const [range, setRange] = React.useState<DateRange | undefined>()
   const [query, setQuery] = React.useState("")
@@ -120,11 +133,18 @@ export function InvoicesView() {
   const base = list.filter((i) => {
     if (clientId !== "all" && i.clientId !== clientId) return false
     if (from && to && (i.issueDate < from || i.issueDate > to)) return false
-    if (q && !`${i.id} ${getClientName(i.clientId)}`.toLowerCase().includes(q)) return false
+    if (q && !`${i.id} ${getClientName(i.clientId)}`.toLowerCase().includes(q))
+      return false
     return true
   })
-  const filtered = tab === "all" ? base : base.filter((i) => i.status === tab)
-  const count = (t: Tab) => (t === "all" ? base.length : base.filter((i) => i.status === t).length)
+  // "Unpaid" = sent + overdue, i.e. everything still to be collected.
+  const matches = (i: Invoice, t: Tab) =>
+    t === "all" ||
+    (t === "unpaid"
+      ? i.status === "sent" || i.status === "overdue"
+      : i.status === t)
+  const filtered = base.filter((i) => matches(i, tab))
+  const count = (t: Tab) => base.filter((i) => matches(i, t)).length
 
   // Pagination. The page resets to 1 whenever a filter changes (its "sig" no longer matches).
   const sig = [tab, clientId, from, to, q].join("|")
@@ -145,9 +165,13 @@ export function InvoicesView() {
 
   function markPaid(inv: Invoice) {
     updateInvoice(inv.id, { status: "paid" })
-    setList((prev) => prev.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i)))
+    setList((prev) =>
+      prev.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i))
+    )
     setViewing(null)
-    toast.success(`${inv.id} marked as paid`, { description: formatINR(inv.amount) })
+    toast.success(`${inv.id} marked as paid`, {
+      description: formatINR(inv.amount),
+    })
   }
 
   function confirmDelete() {
@@ -159,26 +183,35 @@ export function InvoicesView() {
   }
 
   const actions = (inv: Invoice) => (
-    <InvoiceActions invoice={inv} onView={setViewing} onMarkPaid={markPaid} onDelete={setDeleting} />
+    <InvoiceActions
+      invoice={inv}
+      onView={setViewing}
+      onMarkPaid={markPaid}
+      onDelete={setDeleting}
+    />
   )
 
   return (
     <>
-      <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+        <CardHeader className="gap-4 max-md:px-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
-            <CardTitle>Invoices</CardTitle>
+            <CardTitle className="max-md:hidden">Invoices</CardTitle>
             <CardDescription>
-              {filtered.length} of {list.length} {list.length === 1 ? "invoice" : "invoices"}
+              {filtered.length} of {list.length}{" "}
+              {list.length === 1 ? "invoice" : "invoices"}
             </CardDescription>
           </div>
-          <Link href="/dashboard/invoices/new" className={buttonVariants()}>
+          <Link
+            href="/dashboard/invoices/new"
+            className={buttonVariants({ className: "max-md:hidden" })}
+          >
             <PlusIcon />
             New invoice
           </Link>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-4 max-md:px-0">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="relative sm:w-64">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -191,12 +224,38 @@ export function InvoicesView() {
                 className="pl-8"
               />
             </div>
+            {/* Phones and small tablets: status chips you can swipe through */}
+            <div
+              role="group"
+              aria-label="Filter by status"
+              className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pb-1 md:hidden [&::-webkit-scrollbar]:hidden"
+            >
+              {statusItems.map((t) => (
+                <Button
+                  key={t.value}
+                  type="button"
+                  size="sm"
+                  variant={tab === t.value ? "default" : "outline"}
+                  aria-pressed={tab === t.value}
+                  onClick={() => setTab(t.value as Tab)}
+                  className="shrink-0 rounded-full"
+                >
+                  {t.value === "all" ? "All" : t.label}
+                  <span className="tabular-nums opacity-70">
+                    {count(t.value as Tab)}
+                  </span>
+                </Button>
+              ))}
+            </div>
             <Select
               items={statusItems}
               value={tab}
               onValueChange={(v) => setTab((v ?? "all") as Tab)}
             >
-              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+              <SelectTrigger
+                className="w-full max-md:hidden sm:w-40"
+                aria-label="Filter by status"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -210,23 +269,28 @@ export function InvoicesView() {
                 ))}
               </SelectContent>
             </Select>
-            <Select
-              items={clientItems}
-              value={clientId}
-              onValueChange={(v) => setClientId(v ?? "all")}
-            >
-              <SelectTrigger className="w-full sm:w-48" aria-label="Filter by client">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {clientItems.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <DateRangeFilter value={range} onChange={setRange} />
+            <div className="grid grid-cols-2 gap-2 sm:contents">
+              <Select
+                items={clientItems}
+                value={clientId}
+                onValueChange={(v) => setClientId(v ?? "all")}
+              >
+                <SelectTrigger
+                  className="w-full sm:w-48"
+                  aria-label="Filter by client"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {clientItems.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <DateRangeFilter value={range} onChange={setRange} />
+            </div>
             {hasFilters && (
               <Button variant="ghost" onClick={clearFilters}>
                 <FilterXIcon />
@@ -241,10 +305,12 @@ export function InvoicesView() {
                 <EmptyMedia variant="icon">
                   <FileTextIcon />
                 </EmptyMedia>
-                <EmptyTitle>{hasFilters ? "No matching invoices" : "No invoices yet"}</EmptyTitle>
+                <EmptyTitle>
+                  {hasFilters ? "No matching invoices" : "No invoices yet"}
+                </EmptyTitle>
                 <EmptyDescription>
                   {hasFilters
-                    ? `No ${tab === "all" ? "" : statusLabel(tab).toLowerCase() + " "}invoices match your filters. Try changing or clearing them.`
+                    ? `No ${tab === "all" ? "" : (tab === "unpaid" ? "unpaid" : statusLabel(tab).toLowerCase()) + " "}invoices match your filters. Try changing or clearing them.`
                     : "Create your first invoice to start tracking payments."}
                 </EmptyDescription>
               </EmptyHeader>
@@ -254,7 +320,10 @@ export function InvoicesView() {
                     Clear filters
                   </Button>
                 ) : (
-                  <Link href="/dashboard/invoices/new" className={buttonVariants()}>
+                  <Link
+                    href="/dashboard/invoices/new"
+                    className={buttonVariants()}
+                  >
                     <PlusIcon />
                     New invoice
                   </Link>
@@ -283,7 +352,10 @@ export function InvoicesView() {
                     {visible.map((inv) => (
                       <TableRow key={inv.id}>
                         <TableCell className="font-medium tabular-nums">
-                          <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">
+                          <Link
+                            href={`/dashboard/invoices/${inv.id}`}
+                            className="hover:underline"
+                          >
                             {inv.id}
                           </Link>
                         </TableCell>
@@ -292,7 +364,9 @@ export function InvoicesView() {
                         <TableCell>
                           <DueDate inv={inv} />
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{formatINR(inv.amount)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatINR(inv.amount)}
+                        </TableCell>
                         <TableCell>
                           <InvoiceStatusBadge status={inv.status} />
                         </TableCell>
@@ -303,49 +377,30 @@ export function InvoicesView() {
                 </Table>
               </div>
 
-              {/* Mobile: cards */}
-              <ul className="flex flex-col gap-3 lg:hidden">
+              {/* Phones and tablets: compact rows. Tap a row to open the invoice. */}
+              <ul className="flex flex-col divide-y border-y lg:hidden">
                 {visible.map((inv) => (
-                  <li key={inv.id}>
-                    <Card size="sm" className="shadow-xs">
-                      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                        <div className="min-w-0">
-                          <CardTitle className="tabular-nums">
-                            <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">
-                              {inv.id}
-                            </Link>
-                          </CardTitle>
-                          <CardDescription className="truncate">
-                            {getClientName(inv.clientId)}
-                          </CardDescription>
-                        </div>
-                        {actions(inv)}
-                      </CardHeader>
-                      <CardContent>
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Amount</dt>
-                            <dd className="font-medium tabular-nums">{formatINR(inv.amount)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Status</dt>
-                            <dd>
-                              <InvoiceStatusBadge status={inv.status} />
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Issued</dt>
-                            <dd>{formatDate(inv.issueDate)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Due</dt>
-                            <dd>
-                              <DueDate inv={inv} />
-                            </dd>
-                          </div>
-                        </dl>
-                      </CardContent>
-                    </Card>
+                  <li key={inv.id} className="flex items-center gap-1">
+                    <Link
+                      href={`/dashboard/invoices/${inv.id}`}
+                      className="flex min-w-0 flex-1 flex-col gap-1 py-3 active:bg-muted"
+                    >
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate font-medium">
+                          {getClientName(inv.clientId)}
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {formatINR(inv.amount)}
+                        </span>
+                      </span>
+                      <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                        <span className="truncate tabular-nums">
+                          {inv.id} · Due <DueDate inv={inv} />
+                        </span>
+                        <InvoiceStatusBadge status={inv.status} />
+                      </span>
+                    </Link>
+                    {actions(inv)}
                   </li>
                 ))}
               </ul>
@@ -353,7 +408,8 @@ export function InvoicesView() {
               {filtered.length > PAGE_SIZE && (
                 <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                   <p className="text-sm text-muted-foreground tabular-nums">
-                    Showing {firstIndex + 1}–{firstIndex + visible.length} of {filtered.length}
+                    Showing {firstIndex + 1}–{firstIndex + visible.length} of{" "}
+                    {filtered.length}
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -385,15 +441,24 @@ export function InvoicesView() {
         </CardContent>
       </Card>
 
-      <InvoiceViewSheet invoice={viewing} onClose={() => setViewing(null)} onMarkPaid={markPaid} />
+      <InvoiceViewSheet
+        invoice={viewing}
+        onClose={() => setViewing(null)}
+        onMarkPaid={markPaid}
+      />
 
-      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+      <AlertDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.id}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the {deleting ? formatINR(deleting.amount) : ""} invoice for{" "}
-              {deleting ? getClientName(deleting.clientId) : ""} and can&apos;t be undone.
+              This permanently removes the{" "}
+              {deleting ? formatINR(deleting.amount) : ""} invoice for{" "}
+              {deleting ? getClientName(deleting.clientId) : ""} and can&apos;t
+              be undone.
               {deleting?.status === "paid" && " It is already marked as paid."}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -24,31 +24,31 @@ import { getClientName, getRecentInvoices } from "@/lib/mock-data"
 export function RecentInvoices() {
   const recentInvoices = getRecentInvoices()
   return (
-    <Card>
+    <Card className="max-md:gap-1 max-md:[--card-spacing:--spacing(3)]">
       <CardHeader>
-        <CardTitle>Recent Invoices</CardTitle>
-        <CardDescription>
+        <CardTitle className="max-md:text-sm">Recent Invoices</CardTitle>
+        <CardDescription className="max-md:hidden">
           Your latest {recentInvoices.length} invoices
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {/* Phones: tappable cards */}
-        <ul className="flex flex-col gap-2 md:hidden">
-          {recentInvoices.map((inv) => (
+        {/* Phones: 5 compact rows */}
+        <ul className="-mx-3 divide-y md:hidden">
+          {recentInvoices.slice(0, 5).map((inv) => (
             <li key={inv.id}>
               <Link
                 href={`/dashboard/invoices/${inv.id}`}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-lg border p-3 active:bg-muted"
+                className="flex flex-col gap-1 px-3 py-2.5 active:bg-muted"
               >
-                <div className="min-w-0">
-                  <p className="font-medium tabular-nums">{inv.id}</p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {getClientName(inv.clientId)}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="font-medium tabular-nums">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="truncate font-medium">{getClientName(inv.clientId)}</span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums">
                     {formatINR(inv.amount)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span className="truncate tabular-nums">
+                    {inv.id} · {formatDate(inv.issueDate)}
                   </span>
                   <InvoiceStatusBadge status={inv.status} />
                 </div>
@@ -56,9 +56,7 @@ export function RecentInvoices() {
             </li>
           ))}
           {recentInvoices.length === 0 && (
-            <li className="py-8 text-center text-muted-foreground">
-              No invoices sent yet.
-            </li>
+            <li className="py-6 text-center text-sm text-muted-foreground">No invoices sent yet.</li>
           )}
         </ul>
 

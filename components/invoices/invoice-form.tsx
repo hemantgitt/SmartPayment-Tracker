@@ -182,12 +182,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       className="grid items-start gap-6 max-md:pb-20 lg:grid-cols-2"
     >
       <div className="flex min-w-0 flex-col gap-6">
-        <Card>
-          <CardHeader>
+        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+          <CardHeader className="max-md:px-0">
             <CardTitle>Invoice details</CardTitle>
             <CardDescription>Who you&apos;re billing and when it&apos;s due.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="max-md:px-0">
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="invoice-number">Invoice number</FieldLabel>
@@ -262,12 +262,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0 max-md:border-t max-md:pt-6">
+          <CardHeader className="max-md:px-0">
             <CardTitle>Line items</CardTitle>
             <CardDescription>Rates are in ₹ and exclude GST.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4 max-md:px-0">
             {values.items.map((item, i) => (
               <LineItemRow
                 key={item.key}
@@ -299,12 +299,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
+        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0 max-md:border-t max-md:pt-6">
+          <CardHeader className="max-md:px-0">
             <CardTitle>Notes</CardTitle>
             <CardDescription>Optional. Shown at the bottom of the invoice.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="max-md:px-0">
             <Field data-invalid={showErrors && !!errors.notes}>
               <FieldLabel htmlFor="notes" className="sr-only">
                 Notes
