@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
+import { loginAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -19,19 +20,20 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-// UI only: there is no real authentication yet, so any valid input signs in.
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter()
   const [showPassword, setShowPassword] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
   const [errors, setErrors] = React.useState<{
     email?: string
     password?: string
+    form?: string
   }>({})
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const email = String(data.get("email")).trim()
@@ -42,7 +44,13 @@ export function LoginForm({
     if (password.length < 8)
       next.password = "Password must be at least 8 characters."
     setErrors(next)
-    if (Object.keys(next).length === 0) router.push("/")
+    if (Object.keys(next).length) return
+    setPending(true)
+    const res = await loginAction({ email, password })
+    setPending(false)
+    if (!res.ok) return setErrors({ form: res.error })
+    router.push("/")
+    router.refresh()
   }
 
   return (
@@ -109,13 +117,11 @@ export function LoginForm({
                 {errors.password && <FieldError>{errors.password}</FieldError>}
               </Field>
               <Field>
-                <Button type="submit">Login</Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => router.push("/")}
-                >
-                  Try demo account
+                {errors.form && (
+                  <FieldError role="alert">{errors.form}</FieldError>
+                )}
+                <Button type="submit" disabled={pending}>
+                  {pending ? "Signing in…" : "Login"}
                 </Button>
               </Field>
               <FieldSeparator>Or continue with</FieldSeparator>

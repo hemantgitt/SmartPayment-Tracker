@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { logoutAction } from "@/app/actions/auth"
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -25,7 +27,6 @@ import {
   EllipsisVerticalIcon,
   LogOutIcon,
 } from "lucide-react"
-
 
 export function NavUser({
   user,
@@ -96,9 +97,11 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
+              onClick={async () => {
+                await logoutAction()
                 toast.success("Logged out")
                 router.push("/login")
+                router.refresh()
               }}
             >
               <LogOutIcon />

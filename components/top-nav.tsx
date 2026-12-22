@@ -15,6 +15,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { logoutAction } from "@/app/actions/auth"
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -40,12 +42,7 @@ import { LogoMark } from "@/components/logo"
 import { ProfileDialog } from "@/components/profile-dialog"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
-import {
-  clients,
-  currentUser,
-  getClientName,
-  invoices,
-} from "@/lib/mock-data"
+import { clients, currentUser, getClientName, invoices } from "@/lib/mock-data"
 import { cn, initialsOf } from "@/lib/utils"
 
 /** Shared page width + side padding: header, page title and cards all use this. */
@@ -260,9 +257,11 @@ export function TopNav() {
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => {
+                onClick={async () => {
+                  await logoutAction()
                   toast.success("Logged out")
                   router.push("/login")
+                  router.refresh()
                 }}
               >
                 <LogOutIcon /> Log out
