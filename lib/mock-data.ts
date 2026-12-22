@@ -2,7 +2,27 @@
 
 export type InvoiceStatus = "paid" | "pending" | "overdue"
 
-export type Client = { id: string; name: string; email: string }
+export type Client = {
+  id: string
+  name: string
+  email: string
+  phone: string // 10-digit Indian mobile number
+  gstin: string // 15-char GSTIN, or "" for unregistered clients
+  state: string // one of INDIAN_STATES[].name
+}
+
+// GST state codes (first two digits of a GSTIN).
+export const INDIAN_STATES = [
+  { code: "07", name: "Delhi" },
+  { code: "06", name: "Haryana" },
+  { code: "24", name: "Gujarat" },
+  { code: "27", name: "Maharashtra" },
+  { code: "29", name: "Karnataka" },
+  { code: "33", name: "Tamil Nadu" },
+  { code: "36", name: "Telangana" },
+  { code: "09", name: "Uttar Pradesh" },
+  { code: "19", name: "West Bengal" },
+]
 
 export type Invoice = {
   id: string
@@ -20,14 +40,14 @@ export const currentUser = {
 }
 
 export const clients: Client[] = [
-  { id: "c1", name: "Reliance Retail", email: "accounts@reliance-retail.example" },
-  { id: "c2", name: "Tata Digital", email: "billing@tatadigital.example" },
-  { id: "c3", name: "Infosys BPM", email: "ap@infosysbpm.example" },
-  { id: "c4", name: "Zomato Labs", email: "finance@zomatolabs.example" },
-  { id: "c5", name: "Flipkart Seller Hub", email: "payables@flipkart.example" },
-  { id: "c6", name: "Paytm Services", email: "invoices@paytm.example" },
-  { id: "c7", name: "Mahindra Logistics", email: "ap@mahindralogistics.example" },
-  { id: "c8", name: "Nykaa Fashion", email: "vendors@nykaa.example" },
+  { id: "c1", name: "Reliance Retail", email: "accounts@reliance-retail.example", phone: "9820012345", gstin: "27AABCR1234M1Z5", state: "Maharashtra" },
+  { id: "c2", name: "Tata Digital", email: "billing@tatadigital.example", phone: "9833098765", gstin: "27AAACT5678P1Z3", state: "Maharashtra" },
+  { id: "c3", name: "Infosys BPM", email: "ap@infosysbpm.example", phone: "9845011223", gstin: "29AABCI9012D1Z7", state: "Karnataka" },
+  { id: "c4", name: "Zomato Labs", email: "finance@zomatolabs.example", phone: "9810044556", gstin: "06AAFCZ3456E1Z2", state: "Haryana" },
+  { id: "c5", name: "Flipkart Seller Hub", email: "payables@flipkart.example", phone: "9886077889", gstin: "29AAACF7890G1Z9", state: "Karnataka" },
+  { id: "c6", name: "Paytm Services", email: "invoices@paytm.example", phone: "9971022334", gstin: "09AABCP2345H1Z1", state: "Uttar Pradesh" },
+  { id: "c7", name: "Mahindra Logistics", email: "ap@mahindralogistics.example", phone: "9892055667", gstin: "", state: "Maharashtra" },
+  { id: "c8", name: "Nykaa Fashion", email: "vendors@nykaa.example", phone: "9811088990", gstin: "07AAACN4321K1Z8", state: "Delhi" },
 ]
 
 export const invoices: Invoice[] = [
@@ -58,6 +78,13 @@ export const invoices: Invoice[] = [
 
 export function getClientName(id: string) {
   return clients.find((c) => c.id === id)?.name ?? "Unknown client"
+}
+
+/** Unpaid amount (pending + overdue) owed by a client. */
+export function getClientPending(clientId: string) {
+  return invoices
+    .filter((i) => i.clientId === clientId && i.status !== "paid")
+    .reduce((t, i) => t + i.amount, 0)
 }
 
 const sum = (list: Invoice[]) => list.reduce((t, i) => t + i.amount, 0)

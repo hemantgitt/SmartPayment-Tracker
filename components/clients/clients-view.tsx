@@ -1,0 +1,281 @@
+"use client"
+
+import * as React from "react"
+import { PlusIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
+import { toast } from "sonner"
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { ClientActions } from "@/components/clients/client-actions"
+import { ClientFormSheet } from "@/components/clients/client-form-sheet"
+import { formatPhone, type ClientFormValues } from "@/lib/client-validation"
+import { formatINR } from "@/lib/format"
+import { clients as initialClients, getClientPending, type Client } from "@/lib/mock-data"
+
+function Pending({ amount }: { amount: number }) {
+  return amount > 0 ? (
+    <Badge variant="secondary" className="tabular-nums">
+      {formatINR(amount)}
+    </Badge>
+  ) : (
+    <span className="text-muted-foreground tabular-nums">{formatINR(0)}</span>
+  )
+}
+
+export function ClientsView() {
+  const [list, setList] = React.useState<Client[]>(initialClients)
+  const [query, setQuery] = React.useState("")
+  const [sheetOpen, setSheetOpen] = React.useState(false)
+  const [editing, setEditing] = React.useState<Client | null>(null)
+  const [deleting, setDeleting] = React.useState<Client | null>(null)
+
+  const q = query.trim().toLowerCase()
+  const filtered = q
+    ? list.filter((c) =>
+        [c.name, c.email, c.phone, c.gstin, c.state].some((f) =>
+          f.toLowerCase().includes(q)
+        )
+      )
+    : list
+
+  const openAdd = () => {
+    setEditing(null)
+    setSheetOpen(true)
+  }
+  const openEdit = (c: Client) => {
+    setEditing(c)
+    setSheetOpen(true)
+  }
+
+  function handleSubmit(values: ClientFormValues) {
+    if (editing) {
+      setList((prev) => prev.map((c) => (c.id === editing.id ? { ...c, ...values } : c)))
+      toast.success(`${values.name} updated`)
+    } else {
+      setList((prev) => [{ id: `c${Date.now()}`, ...values }, ...prev])
+      toast.success(`${values.name} added`, { description: "You can now invoice this client." })
+    }
+    setSheetOpen(false)
+  }
+
+  function confirmDelete() {
+    if (!deleting) return
+    setList((prev) => prev.filter((c) => c.id !== deleting.id))
+    toast.success(`${deleting.name} deleted`)
+    setDeleting(null)
+  }
+
+  const deletingPending = deleting ? getClientPending(deleting.id) : 0
+
+  return (
+    <>
+      <Card>
+        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <CardTitle>Clients</CardTitle>
+            <CardDescription>
+              {list.length} {list.length === 1 ? "client" : "clients"}
+            </CardDescription>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div className="relative sm:w-64">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search clients…"
+                aria-label="Search clients"
+                className="pl-8"
+              />
+            </div>
+            <Button onClick={openAdd}>
+              <PlusIcon />
+              Add client
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          {list.length === 0 ? (
+            <Empty className="border border-dashed">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <UsersIcon />
+                </EmptyMedia>
+                <EmptyTitle>No clients yet</EmptyTitle>
+                <EmptyDescription>
+                  Add your first client to start creating invoices for them.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button onClick={openAdd}>
+                  <PlusIcon />
+                  Add client
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : filtered.length === 0 ? (
+            <Empty className="border border-dashed">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <SearchXIcon />
+                </EmptyMedia>
+                <EmptyTitle>No matching clients</EmptyTitle>
+                <EmptyDescription>
+                  Nothing matches &ldquo;{query.trim()}&rdquo;. Try a different name, GSTIN or state.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button variant="outline" onClick={() => setQuery("")}>
+                  Clear search
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            <>
+              {/* Desktop / tablet: table */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>GSTIN</TableHead>
+                      <TableHead>State</TableHead>
+                      <TableHead className="text-right">Pending</TableHead>
+                      <TableHead className="w-10">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((c) => (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell className="text-muted-foreground">{c.email}</TableCell>
+                        <TableCell className="tabular-nums">{formatPhone(c.phone)}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {c.gstin || <span className="font-sans text-muted-foreground">Unregistered</span>}
+                        </TableCell>
+                        <TableCell>{c.state}</TableCell>
+                        <TableCell className="text-right">
+                          <Pending amount={getClientPending(c.id)} />
+                        </TableCell>
+                        <TableCell>
+                          <ClientActions client={c} onEdit={openEdit} onDelete={setDeleting} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile: cards */}
+              <ul className="flex flex-col gap-3 md:hidden">
+                {filtered.map((c) => (
+                  <li key={c.id}>
+                    <Card size="sm" className="shadow-xs">
+                      <CardHeader className="flex-row items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <CardTitle className="truncate">{c.name}</CardTitle>
+                          <CardDescription className="truncate">{c.email}</CardDescription>
+                        </div>
+                        <ClientActions client={c} onEdit={openEdit} onDelete={setDeleting} />
+                      </CardHeader>
+                      <CardContent>
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Phone</dt>
+                            <dd className="tabular-nums">{formatPhone(c.phone)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">State</dt>
+                            <dd>{c.state}</dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">GSTIN</dt>
+                            <dd className="truncate font-mono text-xs">
+                              {c.gstin || <span className="font-sans text-muted-foreground">Unregistered</span>}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Pending</dt>
+                            <dd>
+                              <Pending amount={getClientPending(c.id)} />
+                            </dd>
+                          </div>
+                        </dl>
+                      </CardContent>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <ClientFormSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        client={editing}
+        onSubmit={handleSubmit}
+      />
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the client from your list and can&apos;t be undone.
+              {deletingPending > 0 &&
+                ` They currently have ${formatINR(deletingPending)} in unpaid invoices.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
+              Delete client
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
