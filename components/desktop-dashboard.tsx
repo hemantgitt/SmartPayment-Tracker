@@ -1,71 +1,57 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
+  AlertTriangleIcon,
   ArrowDownRightIcon,
   ArrowUpRightIcon,
-  BanknoteArrowDownIcon,
-  CalendarIcon,
-  CarFrontIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   EyeIcon,
   EyeOffIcon,
-  PiggyBankIcon,
-  PlaneIcon,
+  HandCoinsIcon,
   PlusIcon,
-  ReceiptTextIcon,
-  RadioIcon,
   SendIcon,
   TrendingUpIcon,
+  UsersIcon,
   WalletIcon,
-  HandCoinsIcon,
-  ShieldCheckIcon,
 } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
 
+import { InvoiceStatusBadge } from "@/components/invoice-status-badge"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
+import { formatDate, formatINR, formatINRCompact } from "@/lib/format"
+import {
+  clients,
+  getClientName,
+  getDashboardStats,
+  getMonthlyData,
+  invoices,
+} from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
-/* ---------- Dummy data: swap for real numbers later ---------- */
-const inr = (n: number) =>
-  "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2 })
+/* ---------- Numbers come from lib/mock-data (same source as the other pages) ---------- */
+const inr = formatINR
 
-const earning = [26, 80, 41, 65, 53, 46, 76.3, 46, 65, 20, 46, 62].map(
-  (v, i) => ({
-    month: [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ][i],
-    value: v,
-  })
-)
-const PEAK = 6
+/** Signed month-over-month change, e.g. { text: "+8%", down: false }. */
+function change(cur: number, prev: number) {
+  if (!prev) return { text: cur ? "New" : "0%", down: false }
+  const p = Math.round(((cur - prev) / prev) * 100)
+  return { text: `${p > 0 ? "+" : ""}${p}%`, down: p < 0 }
+}
 
-const goals = [
-  {
-    name: "Emergency Fund",
-    icon: ShieldCheckIcon,
-    saved: 72000,
-    target: 100000,
-  },
-  { name: "Europe Vacation", icon: PlaneIcon, saved: 14000, target: 50000 },
-  { name: "New Car", icon: CarFrontIcon, saved: 135000, target: 300000 },
+type Filter = "all" | "paid" | "sent" | "overdue"
+// Same chips as the phone Home screen.
+const tabs: { value: Filter; label: string }[] = [
+  { value: "all", label: "All invoices" },
+  { value: "paid", label: "Paid" },
+  { value: "sent", label: "Pending" },
+  { value: "overdue", label: "Overdue" },
 ]
 
-const tabs = ["Overview", "Transactions", "Budgets", "Reports"]
-
 const chartConfig = {
-  value: { label: "Earnings", color: "var(--primary)" },
+  value: { label: "Collected", color: "var(--primary)" },
 } satisfies ChartConfig
 
 /* ---------- Small building blocks ---------- */
@@ -149,12 +135,14 @@ function Stat({
   label,
   value,
   delta,
+  deltaLabel,
   down,
 }: {
   icon: React.ComponentType<{ className?: string }>
   label: string
   value: string
   delta: string
+  deltaLabel: string
   down?: boolean
 }) {
   return (
@@ -167,11 +155,7 @@ function Stat({
         {value}
       </p>
       <div className="mt-4">
-        <Delta
-          value={delta}
-          label={down ? "from last month." : "vs Last Month"}
-          down={down}
-        />
+        <Delta value={delta} label={deltaLabel} down={down} />
       </div>
     </section>
   )
@@ -179,8 +163,30 @@ function Stat({
 
 /* ---------- Page ---------- */
 export function DesktopDashboard() {
-  const [tab, setTab] = React.useState("Overview")
+  const [tab, setTab] = React.useState<Filter>("all")
   const [hidden, setHidden] = React.useState(false)
+
+  const s = getDashboardStats()
+  const months = getMonthlyData()
+  const last = months[months.length - 1]
+  const prev = months[months.length - 2]
+  const outstanding = s.pending.amount + s.overdue.amount
+  const billed = s.revenue.amount + outstanding
+  const share = (n: number) => (billed ? Math.round((n / billed) * 100) : 0)
+  const collectedChange = change(last.collected, prev.collected)
+  const earning = months.map((m) => ({ month: m.month, value: m.collected }))
+  const peak = earning.reduce(
+    (m, d, i) => (d.value > earning[m].value ? i : m),
+    0
+  )
+  const recent = invoices
+    .filter((i) => i.status !== "draft")
+    .filter((i) => tab === "all" || i.status === tab)
+    .sort(
+      (a, b) =>
+        b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)
+    )
+    .slice(0, 5)
 
   return (
     <div className="flex flex-col gap-5 p-4 pb-10 max-md:hidden lg:px-6">
@@ -194,37 +200,20 @@ export function DesktopDashboard() {
             Real-time financial insights to help you make informed decisions
           </p>
         </div>
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-medium shadow-sm ring-1 ring-foreground/5"
-        >
-          <CalendarIcon className="size-4" /> This Month{" "}
-          <ChevronDownIcon className="size-4" />
-        </button>
-      </div>
-
-      {/* Tabs row */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                "h-9 rounded-full px-4 text-sm transition-colors",
-                tab === t
-                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                  : "bg-card text-muted-foreground ring-1 ring-foreground/5 hover:text-foreground"
-              )}
-            >
-              {t}
-            </button>
-          ))}
+        {/* Hidden for now (Live Update + This Month):
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-2 text-sm">
+            <RadioIcon className="size-4 text-primary" /> Live Update
+          </span>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-medium shadow-sm ring-1 ring-foreground/5"
+          >
+            <CalendarIcon className="size-4" /> This Month{" "}
+            <ChevronDownIcon className="size-4" />
+          </button>
         </div>
-        <span className="flex items-center gap-2 text-sm">
-          <RadioIcon className="size-4 text-primary" /> Live Update
-        </span>
+        */}
       </div>
 
       {/* Main grid */}
@@ -235,13 +224,13 @@ export function DesktopDashboard() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 text-base font-medium">
                 <IconBubble icon={WalletIcon} />
-                Total Balance
+                Total outstanding
               </div>
-              <Pill>₹ INR</Pill>
+              {/* <Pill>₹ INR</Pill> */}
             </div>
             <div className="mt-5 flex items-center gap-4">
               <p className="text-4xl font-medium tracking-tight tabular-nums">
-                {hidden ? "₹ ••••••" : inr(128430.5)}
+                {hidden ? "₹ ••••••" : inr(outstanding)}
               </p>
               <button
                 type="button"
@@ -257,7 +246,7 @@ export function DesktopDashboard() {
               </button>
             </div>
             <div className="mt-4 flex items-end justify-between">
-              <Delta value="+12.4%" label="vs Last Week" />
+              <Delta value={inr(s.overdue.amount)} label="overdue" down />
               {/* decorative mini bars */}
               <div aria-hidden className="flex items-end gap-1.5">
                 {[2, 3, 2, 4, 3, 6, 5, 8, 7, 10].map((h, i) => (
@@ -273,37 +262,41 @@ export function DesktopDashboard() {
               </div>
             </div>
             <div className="mt-5 grid grid-cols-3 gap-3">
-              <button
-                type="button"
+              <Link
+                href="/dashboard/invoices/new"
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-zinc-900 text-base text-white dark:bg-white dark:text-zinc-900"
               >
-                <BanknoteArrowDownIcon className="size-4" /> Receive Money
-              </button>
-              <button
-                type="button"
+                <PlusIcon className="size-4" /> New Invoice
+              </Link>
+              <Link
+                href="/dashboard/invoices?status=overdue"
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-muted/70 text-base"
               >
-                <SendIcon className="size-4" /> Send Money
-              </button>
-              <button
-                type="button"
+                <SendIcon className="size-4" /> Send Reminder
+              </Link>
+              <Link
+                href="/dashboard/clients"
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-muted/70 text-base"
               >
-                <ReceiptTextIcon className="size-4" /> Payment Request
-              </button>
+                <UsersIcon className="size-4" /> Add Client
+              </Link>
             </div>
           </section>
 
           <section className={cn(card, "flex flex-1 flex-col")}>
             <div className="flex items-start justify-between">
-              <h3 className="text-base font-medium">Earning Overview</h3>
-              <Pill>This Year</Pill>
+              <h3 className="text-base font-medium">Total revenue · 2026</h3>
+              {/* <Pill>This Year</Pill> */}
             </div>
             <div className="mt-2 flex items-center gap-3">
               <p className="text-4xl font-medium tracking-tight tabular-nums">
-                {inr(98643.24)}
+                {inr(s.revenue.amount)}
               </p>
-              <Delta value="+12.4%" label="vs Last Week" />
+              <Delta
+                value={collectedChange.text}
+                label="vs Last Month"
+                down={collectedChange.down}
+              />
             </div>
             <ChartContainer
               config={chartConfig}
@@ -315,23 +308,21 @@ export function DesktopDashboard() {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={40}
-                  domain={[0, 100]}
-                  ticks={[0, 20, 40, 60, 80, 100]}
-                  tickFormatter={(v) => `${v}k`}
+                  width={56}
+                  tickFormatter={formatINRCompact}
                 />
                 <Bar
                   dataKey="value"
                   isAnimationActive={false}
                   label={({ x, y, width, index }) =>
-                    index === PEAK ? (
+                    index === peak ? (
                       <text
                         x={Number(x) + Number(width) / 2}
                         y={Number(y) - 6}
                         textAnchor="middle"
                         className="fill-primary text-sm"
                       >
-                        {earning[PEAK].value}k
+                        {formatINRCompact(earning[peak].value)}
                       </text>
                     ) : (
                       <g />
@@ -342,7 +333,7 @@ export function DesktopDashboard() {
                     <Cell
                       key={i}
                       fill="var(--primary)"
-                      fillOpacity={i === PEAK ? 0.9 : 0.08}
+                      fillOpacity={i === peak ? 0.9 : 0.08}
                     />
                   ))}
                 </Bar>
@@ -355,49 +346,65 @@ export function DesktopDashboard() {
         <div className="grid grid-cols-2 [grid-template-rows:auto_auto_1fr] gap-4">
           <Stat
             icon={HandCoinsIcon}
-            label="Income"
-            value={inr(12540)}
-            delta="+8.2%"
+            label="Paid"
+            value={inr(s.revenue.amount)}
+            delta={collectedChange.text}
+            deltaLabel="vs Last Month"
+            down={collectedChange.down}
           />
           <Stat
-            icon={ReceiptTextIcon}
-            label="Total Expenses"
-            value={inr(5000)}
-            delta="-5.3%"
+            icon={AlertTriangleIcon}
+            label="Overdue"
+            value={inr(s.overdue.amount)}
+            delta={`${s.overdue.count} ${s.overdue.count === 1 ? "invoice" : "invoices"}`}
+            deltaLabel="need follow-up"
             down
           />
 
           <section className={card}>
             <div className="flex items-center gap-3 text-base font-medium">
               <IconBubble icon={TrendingUpIcon} />
-              Net Profit
+              Pending
             </div>
             <p className="mt-4 text-3xl font-medium tracking-tight tabular-nums">
-              {inr(7540)}
+              {inr(s.pending.amount)}
             </p>
             <div className="mt-4">
-              <Delta value="+12.2%" label="vs Last Month" />
+              <Delta
+                value={`${s.pending.count} ${s.pending.count === 1 ? "invoice" : "invoices"}`}
+                label="awaiting payment"
+              />
             </div>
             <div className="mt-6">
-              <div className="grid grid-cols-[48fr_28fr_24fr] gap-0.5 text-center text-sm text-muted-foreground">
-                <span>48%</span>
+              <div
+                className="grid gap-0.5 text-center text-sm text-muted-foreground"
+                style={{
+                  gridTemplateColumns: `${Math.max(share(s.revenue.amount), 8)}fr ${Math.max(share(s.pending.amount), 8)}fr ${Math.max(share(s.overdue.amount), 8)}fr`,
+                }}
+              >
+                <span>{share(s.revenue.amount)}%</span>
                 <span>
                   <span className="rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground">
-                    ₹5,000
+                    {formatINRCompact(s.pending.amount)}
                   </span>
                 </span>
-                <span>24%</span>
+                <span>{share(s.overdue.amount)}%</span>
               </div>
-              <div className="mt-2 grid h-1.5 grid-cols-[48fr_28fr_24fr] gap-0.5">
-                <span className="rounded-full bg-zinc-900 dark:bg-white" />
-                <span className="rounded-full bg-primary" />
+              <div
+                className="mt-2 grid h-1.5 gap-0.5"
+                style={{
+                  gridTemplateColumns: `${Math.max(share(s.revenue.amount), 8)}fr ${Math.max(share(s.pending.amount), 8)}fr ${Math.max(share(s.overdue.amount), 8)}fr`,
+                }}
+              >
                 <span className="rounded-full bg-success" />
+                <span className="rounded-full bg-primary" />
+                <span className="rounded-full bg-destructive" />
               </div>
               <div className="mt-3 flex justify-between text-sm text-muted-foreground">
                 {[
-                  ["Income", "bg-zinc-900 dark:bg-white"],
-                  ["Expenses", "bg-primary"],
-                  ["Savings", "bg-success"],
+                  ["Paid", "bg-success"],
+                  ["Pending", "bg-primary"],
+                  ["Overdue", "bg-destructive"],
                 ].map(([l, c]) => (
                   <span key={l} className="flex items-center gap-2">
                     <span className={cn("size-2 rounded-full", c)} /> {l}
@@ -407,97 +414,127 @@ export function DesktopDashboard() {
             </div>
           </section>
 
-          {/* Financial report (gradient) */}
-          <section className="relative flex min-h-52 flex-col justify-end overflow-hidden rounded-3xl bg-linear-to-br from-primary via-primary to-violet-700 p-5 text-white">
-            <div aria-hidden className="absolute inset-x-6 top-5 h-28">
-              {[
-                ["left-16 -rotate-6 top-0", "Q4 2025"],
-                ["left-32 rotate-3 top-2", "Q3 2025"],
-                ["left-48 rotate-6 top-4", "Q2 2025"],
-              ].map(([pos, label]) => (
-                <div
-                  key={label}
-                  className={cn(
-                    "absolute h-24 w-40 rounded-xl bg-white/20 p-2 text-[10px] backdrop-blur-sm",
-                    pos
-                  )}
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
-            <h3 className="relative text-lg leading-tight font-medium">
-              Financial
-              <br />
-              Report
-            </h3>
-            <p className="relative mt-5 text-base">Total Income Overview</p>
-            <div className="relative mt-3 grid grid-cols-3 gap-4">
-              {[
-                ["Salary", 4500],
-                ["Freelance", 12500],
-                ["Business", 66500],
-              ].map(([l, v]) => (
-                <div key={l} className="border-l-2 border-white/70 pl-3">
-                  <p className="text-sm text-white/80">{l}</p>
-                  <p className="text-base font-medium tabular-nums">
-                    ₹{Number(v).toLocaleString("en-IN")}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Savings goals */}
-          <section className="col-span-2 rounded-3xl bg-zinc-900 p-5 text-white dark:bg-zinc-800/80">
-            <div className="flex items-center justify-between">
+          {/* Clients (gradient) */}
+          <Link
+            href="/dashboard/clients"
+            className="group relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-linear-to-br from-primary via-primary to-violet-700 p-5 text-white"
+          >
+            <div
+              aria-hidden
+              className="absolute -top-16 -right-16 size-56 rounded-full border border-white/15"
+            />
+            <div
+              aria-hidden
+              className="absolute -top-8 -right-8 size-40 rounded-full border border-white/20"
+            />
+            <div
+              aria-hidden
+              className="absolute top-2 right-2 size-24 rounded-full bg-white/10"
+            />
+            <div className="relative flex items-center justify-between">
               <h3 className="flex items-center gap-3 text-base font-medium">
-                <span className="flex size-9 items-center justify-center rounded-full bg-white text-zinc-900">
-                  <PiggyBankIcon className="size-4" />
+                <span className="flex size-9 items-center justify-center rounded-full bg-white/20">
+                  <UsersIcon className="size-4" />
                 </span>
-                My Savings Goals
+                Clients
               </h3>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-full bg-white py-2 pr-5 pl-2 text-sm font-medium text-zinc-900"
-              >
-                <span className="flex size-7 items-center justify-center rounded-full bg-zinc-900 text-white">
-                  <PlusIcon className="size-4" />
-                </span>
-                Add Goal
-              </button>
+              <ArrowUpRightIcon className="size-5 opacity-70 transition group-hover:opacity-100" />
             </div>
-            <ul className="mt-6 flex flex-col gap-3">
-              {goals.map(({ name, icon: Icon, saved, target }) => {
-                const pct = Math.round((saved / target) * 100)
-                return (
-                  <li
-                    key={name}
-                    className="grid grid-cols-[1fr_auto_8rem_auto_auto] items-center gap-4 rounded-2xl bg-white/6 px-4 py-3"
+            <div className="relative">
+              <p className="text-5xl font-semibold tracking-tight tabular-nums">
+                {s.clients.total}
+              </p>
+              <p className="mt-1 text-sm text-white/80">
+                {s.clients.billedRecently} billed since Oct
+              </p>
+              <div className="mt-4 flex items-center">
+                {clients.slice(0, 5).map((c, i) => (
+                  <span
+                    key={c.id}
+                    title={c.name}
+                    className={cn(
+                      "flex size-8 items-center justify-center rounded-full bg-white text-xs font-semibold text-primary ring-2 ring-primary",
+                      i > 0 && "-ml-2"
+                    )}
                   >
-                    <span className="flex items-center gap-3 text-base">
-                      <Icon className="size-4 text-white/80" /> {name}
-                    </span>
-                    <span className="text-white/80 tabular-nums">{pct}%</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-white/15">
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </span>
-                    <span className="text-white/70 tabular-nums">
-                      ₹{saved.toLocaleString("en-IN")} /{" "}
-                      <span className="text-white">
-                        ₹{target.toLocaleString("en-IN")}
+                    {c.name[0]}
+                  </span>
+                ))}
+                {clients.length > 5 && (
+                  <span className="-ml-2 flex size-8 items-center justify-center rounded-full bg-white/25 text-xs font-medium ring-2 ring-primary">
+                    +{clients.length - 5}
+                  </span>
+                )}
+              </div>
+            </div>
+          </Link>
+
+          {/* Recent invoices, filtered by the chips (same as the phone Home) */}
+          <section className={cn(card, "col-span-2")}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-medium">Recent invoices</h3>
+              <div
+                className="flex items-center gap-2"
+                role="tablist"
+                aria-label="Filter recent invoices"
+              >
+                {tabs.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.value}
+                    onClick={() => setTab(t.value)}
+                    className={cn(
+                      "h-9 rounded-full px-4 text-sm transition-colors",
+                      tab === t.value
+                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
+                        : "bg-card text-muted-foreground ring-1 ring-foreground/5 hover:text-foreground"
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <ul className="mt-4 divide-y">
+              {recent.length === 0 && (
+                <li className="py-6 text-center text-sm text-muted-foreground">
+                  No invoices here.
+                </li>
+              )}
+              {recent.map((inv) => (
+                <li key={inv.id}>
+                  <Link
+                    href={`/dashboard/invoices/${inv.id}`}
+                    className="grid grid-cols-[1fr_auto_auto] items-center gap-4 py-3 transition-colors hover:bg-muted/40"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {getClientName(inv.clientId)}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {inv.id} · {formatDate(inv.issueDate)}
                       </span>
                     </span>
-                    <span className="flex size-8 items-center justify-center rounded-full bg-white/10">
-                      <ChevronDownIcon className="size-4" />
+                    <span className="font-semibold tabular-nums">
+                      {inr(inv.amount)}
                     </span>
-                  </li>
-                )
-              })}
+                    <InvoiceStatusBadge status={inv.status} />
+                  </Link>
+                </li>
+              ))}
             </ul>
+            <Link
+              href={
+                tab === "all"
+                  ? "/dashboard/invoices"
+                  : `/dashboard/invoices?status=${tab}`
+              }
+              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary"
+            >
+              View all <ChevronRightIcon className="size-4" />
+            </Link>
           </section>
         </div>
       </div>

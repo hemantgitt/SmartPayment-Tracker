@@ -1,0 +1,201 @@
+"use client"
+
+import * as React from "react"
+import { useRouter } from "next/navigation"
+import { CameraIcon, LogOutIcon, Trash2Icon } from "lucide-react"
+import { toast } from "sonner"
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { currentUser, updateCurrentUser } from "@/lib/mock-data"
+
+const MAX_PHOTO = 2 * 1024 * 1024
+export const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("")
+
+/** Profile editor: name, phone and photo. Email is shown but can't be changed. */
+export function ProfileDialog({
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSaved: () => void
+}) {
+  const router = useRouter()
+  const fileRef = React.useRef<HTMLInputElement>(null)
+  const [name, setName] = React.useState(currentUser.name)
+  const [phone, setPhone] = React.useState(currentUser.phone)
+  const [avatar, setAvatar] = React.useState(currentUser.avatar)
+  const [errors, setErrors] = React.useState<{
+    name?: string
+    phone?: string
+    photo?: string
+  }>({})
+
+  // Start from the saved values each time the dialog opens.
+  React.useEffect(() => {
+    if (!open) return
+    setName(currentUser.name)
+    setPhone(currentUser.phone)
+    setAvatar(currentUser.avatar)
+    setErrors({})
+  }, [open])
+
+  function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    if (!file.type.startsWith("image/"))
+      return setErrors((p) => ({ ...p, photo: "Choose an image file." }))
+    if (file.size > MAX_PHOTO)
+      return setErrors((p) => ({ ...p, photo: "Image must be under 2 MB." }))
+    const reader = new FileReader()
+    reader.onload = () => {
+      setAvatar(String(reader.result))
+      setErrors((p) => ({ ...p, photo: undefined }))
+    }
+    reader.onerror = () =>
+      setErrors((p) => ({ ...p, photo: "Couldn't read that image." }))
+    reader.readAsDataURL(file)
+  }
+
+  function save(e: React.FormEvent) {
+    e.preventDefault()
+    const next: typeof errors = {}
+    if (!name.trim()) next.name = "Enter your name."
+    if (!/^\d{10}$/.test(phone.trim()))
+      next.phone = "Enter a 10-digit mobile number."
+    setErrors(next)
+    if (Object.keys(next).length) return
+    updateCurrentUser({ name: name.trim(), phone: phone.trim(), avatar })
+    onSaved()
+    onOpenChange(false)
+    toast.success("Profile updated")
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Your profile</DialogTitle>
+          <DialogDescription>
+            Update your name, number and photo.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={save} noValidate className="flex flex-col gap-5">
+          <div className="flex items-center gap-4">
+            <Avatar className="size-20">
+              <AvatarImage src={avatar} alt={name} />
+              <AvatarFallback className="bg-primary text-xl text-primary-foreground">
+                {initialsOf(name) || "?"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <CameraIcon /> {avatar ? "Change photo" : "Upload photo"}
+                </Button>
+                {avatar && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setAvatar("")}
+                  >
+                    <Trash2Icon /> Remove
+                  </Button>
+                )}
+              </div>
+              {errors.photo && (
+                <p className="text-sm text-destructive">{errors.photo}</p>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={pickPhoto}
+              />
+            </div>
+          </div>
+
+          <FieldGroup className="gap-4">
+            <Field data-invalid={!!errors.name || undefined}>
+              <FieldLabel htmlFor="p-name">Name</FieldLabel>
+              <Input
+                id="p-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                aria-invalid={!!errors.name}
+              />
+              {errors.name && <FieldError>{errors.name}</FieldError>}
+            </Field>
+            <Field data-invalid={!!errors.phone || undefined}>
+              <FieldLabel htmlFor="p-phone">Mobile number</FieldLabel>
+              <Input
+                id="p-phone"
+                inputMode="numeric"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                autoComplete="tel"
+                aria-invalid={!!errors.phone}
+              />
+              {errors.phone && <FieldError>{errors.phone}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="p-email">Email</FieldLabel>
+              <Input id="p-email" value={currentUser.email} disabled readOnly />
+              <p className="text-xs text-muted-foreground">
+                Email can&apos;t be changed.
+              </p>
+            </Field>
+          </FieldGroup>
+
+          <DialogFooter className="sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                onOpenChange(false)
+                toast.success("Logged out")
+                router.push("/login")
+              }}
+            >
+              <LogOutIcon /> Log out
+            </Button>
+            <Button type="submit">Save changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

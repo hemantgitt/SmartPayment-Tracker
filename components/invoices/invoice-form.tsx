@@ -13,13 +13,6 @@ import { InvoiceDocument } from "@/components/invoices/invoice-document"
 import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
   Field,
   FieldError,
   FieldGroup,
@@ -209,116 +202,107 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
         e.preventDefault()
         save("sent")
       }}
-      className="grid items-start gap-6 max-md:pb-20 max-md:**:data-[slot=input]:bg-muted/60 max-md:**:data-[slot=select-trigger]:bg-muted/60 max-md:**:data-[slot=textarea]:bg-muted/60 lg:grid-cols-2"
+      className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-20 lg:grid-cols-2 lg:gap-6"
     >
-      <div className="flex min-w-0 flex-col gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Invoice details</CardTitle>
-            <CardDescription>
-              Who you&apos;re billing and when it&apos;s due.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="invoice-number">Invoice number</FieldLabel>
-                <Input
-                  id="invoice-number"
-                  value={invoiceNumber}
-                  readOnly
-                  className="font-mono"
-                />
-              </Field>
-
-              <Field data-invalid={showErrors && !!errors.clientId}>
-                <FieldLabel htmlFor="client">Client</FieldLabel>
-                <Select
-                  items={clientItems}
-                  value={values.clientId || null}
-                  onValueChange={(v) => patch({ clientId: v ?? "" })}
+      <div className="flex min-w-0 flex-col gap-5">
+        <Section
+          step={1}
+          title="Invoice details"
+          description="Who you're billing and when it's due."
+          aside={
+            <span className="rounded-full bg-muted px-3 py-1 font-mono text-xs text-muted-foreground">
+              {invoiceNumber}
+            </span>
+          }
+        >
+          <FieldGroup>
+            <Field data-invalid={showErrors && !!errors.clientId}>
+              <FieldLabel htmlFor="client">Client</FieldLabel>
+              <Select
+                items={clientItems}
+                value={values.clientId || null}
+                onValueChange={(v) => patch({ clientId: v ?? "" })}
+              >
+                <SelectTrigger
+                  id="client"
+                  className="w-full"
+                  aria-invalid={showErrors && !!errors.clientId}
                 >
-                  <SelectTrigger
-                    id="client"
-                    className="w-full"
-                    aria-invalid={showErrors && !!errors.clientId}
-                  >
-                    <SelectValue placeholder="Select a client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clients.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {showErrors && <FieldError>{errors.clientId}</FieldError>}
-                {client && (
-                  <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
-                    <ClientAvatar name={client.name} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{client.name}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {client.email}
-                      </p>
-                    </div>
-                    <CheckCircle2Icon className="size-6 shrink-0 text-primary" />
+                  <SelectValue placeholder="Select a client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clients.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {showErrors && <FieldError>{errors.clientId}</FieldError>}
+              {client && (
+                <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
+                  <ClientAvatar name={client.name} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{client.name}</p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {client.email}
+                    </p>
                   </div>
-                )}
-                {client && (
-                  <p className="text-xs text-muted-foreground">
-                    {client.state} ·{" "}
-                    {intraState
-                      ? "same state as you, so CGST + SGST applies."
-                      : `different state from ${business.state}, so IGST applies.`}
-                  </p>
-                )}
+                  <CheckCircle2Icon className="size-6 shrink-0 text-primary" />
+                </div>
+              )}
+              {client && (
+                <p className="text-xs text-muted-foreground">
+                  {client.state} ·{" "}
+                  {intraState
+                    ? "same state as you, so CGST + SGST applies."
+                    : `different state from ${business.state}, so IGST applies.`}
+                </p>
+              )}
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <Field data-invalid={showErrors && !!errors.issueDate}>
+                <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
+                <DatePicker
+                  id="issue-date"
+                  value={values.issueDate}
+                  invalid={showErrors && !!errors.issueDate}
+                  onChange={(iso) =>
+                    patch({
+                      issueDate: iso,
+                      ...(dueEdited
+                        ? {}
+                        : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
+                    })
+                  }
+                />
+                {showErrors && <FieldError>{errors.issueDate}</FieldError>}
               </Field>
+              <Field data-invalid={showErrors && !!errors.dueDate}>
+                <FieldLabel htmlFor="due-date">Due date</FieldLabel>
+                <DatePicker
+                  id="due-date"
+                  value={values.dueDate}
+                  min={values.issueDate || undefined}
+                  invalid={showErrors && !!errors.dueDate}
+                  onChange={(iso) => {
+                    setDueEdited(true)
+                    patch({ dueDate: iso })
+                  }}
+                />
+                {showErrors && <FieldError>{errors.dueDate}</FieldError>}
+              </Field>
+            </div>
+          </FieldGroup>
+        </Section>
 
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <Field data-invalid={showErrors && !!errors.issueDate}>
-                  <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
-                  <DatePicker
-                    id="issue-date"
-                    value={values.issueDate}
-                    invalid={showErrors && !!errors.issueDate}
-                    onChange={(iso) =>
-                      patch({
-                        issueDate: iso,
-                        ...(dueEdited
-                          ? {}
-                          : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
-                      })
-                    }
-                  />
-                  {showErrors && <FieldError>{errors.issueDate}</FieldError>}
-                </Field>
-                <Field data-invalid={showErrors && !!errors.dueDate}>
-                  <FieldLabel htmlFor="due-date">Due date</FieldLabel>
-                  <DatePicker
-                    id="due-date"
-                    value={values.dueDate}
-                    min={values.issueDate || undefined}
-                    invalid={showErrors && !!errors.dueDate}
-                    onChange={(iso) => {
-                      setDueEdited(true)
-                      patch({ dueDate: iso })
-                    }}
-                  />
-                  {showErrors && <FieldError>{errors.dueDate}</FieldError>}
-                </Field>
-              </div>
-            </FieldGroup>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Line items</CardTitle>
-            <CardDescription>Rates are in ₹ and exclude GST.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <Section
+          step={2}
+          title="Line items"
+          description="Rates are in ₹ and exclude GST."
+        >
+          <div className="flex flex-col gap-4">
             {values.items.map((item, i) => (
               <LineItemRow
                 key={item.key}
@@ -343,7 +327,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
             <Button
               type="button"
               variant="outline"
-              className="self-start max-md:w-full max-md:rounded-full max-md:bg-muted/60 max-md:text-primary"
+              className="self-start rounded-full border-dashed bg-transparent max-md:w-full"
               onClick={() =>
                 patch({
                   items: [
@@ -356,47 +340,43 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
               <PlusIcon />
               Add new line
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
 
         <TotalsSummary totals={totals} intraState={intraState} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Notes</CardTitle>
-            <CardDescription>
-              Optional. Shown at the bottom of the invoice.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Field data-invalid={showErrors && !!errors.notes}>
-              <FieldLabel htmlFor="notes" className="sr-only">
-                Notes
-              </FieldLabel>
-              <Textarea
-                id="notes"
-                value={values.notes}
-                onChange={(e) => patch({ notes: e.target.value })}
-                aria-invalid={showErrors && !!errors.notes}
-                rows={3}
-                placeholder="Bank details, payment terms, thank-you note…"
-              />
-              <div className="flex justify-between gap-2">
-                <FieldError>{showErrors ? errors.notes : undefined}</FieldError>
-                <span
-                  className={
-                    "ml-auto text-xs tabular-nums " +
-                    (values.notes.length > NOTES_MAX
-                      ? "text-destructive"
-                      : "text-muted-foreground")
-                  }
-                >
-                  {values.notes.length}/{NOTES_MAX}
-                </span>
-              </div>
-            </Field>
-          </CardContent>
-        </Card>
+        <Section
+          step={3}
+          title="Notes"
+          description="Optional. Shown at the bottom of the invoice."
+        >
+          <Field data-invalid={showErrors && !!errors.notes}>
+            <FieldLabel htmlFor="notes" className="sr-only">
+              Notes
+            </FieldLabel>
+            <Textarea
+              id="notes"
+              value={values.notes}
+              onChange={(e) => patch({ notes: e.target.value })}
+              aria-invalid={showErrors && !!errors.notes}
+              rows={3}
+              placeholder="Bank details, payment terms, thank-you note…"
+            />
+            <div className="flex justify-between gap-2">
+              <FieldError>{showErrors ? errors.notes : undefined}</FieldError>
+              <span
+                className={
+                  "ml-auto text-xs tabular-nums " +
+                  (values.notes.length > NOTES_MAX
+                    ? "text-destructive"
+                    : "text-muted-foreground")
+                }
+              >
+                {values.notes.length}/{NOTES_MAX}
+              </span>
+            </div>
+          </Field>
+        </Section>
 
         <StickyActions className="flex flex-col-reverse gap-2 max-md:items-center sm:flex-row sm:justify-end">
           <div className="mr-auto min-w-0 md:hidden">
@@ -436,9 +416,13 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
       <div className="min-w-0 lg:sticky lg:top-4">
-        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
-          Preview
-        </h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Live preview</h2>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-success" />
+            Updates as you type
+          </span>
+        </div>
         <InvoiceDocument
           number={invoiceNumber}
           status={invoice?.status ?? "draft"}
@@ -452,6 +436,36 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
         />
       </div>
     </form>
+  )
+}
+
+function Section({
+  step,
+  title,
+  description,
+  aside,
+  children,
+}: {
+  step: number
+  title: string
+  description: string
+  aside?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section className="rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5 md:p-6">
+      <header className="mb-5 flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900">
+          {step}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        {aside}
+      </header>
+      {children}
+    </section>
   )
 }
 
@@ -476,10 +490,22 @@ function LineItemRow({
   const n = index + 1
 
   return (
-    <fieldset className="@container flex flex-col gap-3 rounded-lg border p-3 max-md:rounded-xl max-md:bg-muted/40">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">
-        Item {n}
-      </legend>
+    <div
+      role="group"
+      aria-label={`Item ${n}`}
+      className="@container flex flex-col gap-3 rounded-2xl bg-muted/40 p-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900">
+          Item {n}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          Line total{" "}
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatPaise(amount)}
+          </span>
+        </span>
+      </div>
 
       <Field data-invalid={!!errors.description}>
         <FieldLabel htmlFor={id("desc")}>Description</FieldLabel>
@@ -562,12 +588,7 @@ function LineItemRow({
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Line total (incl. GST){" "}
-          <span className="font-semibold text-foreground tabular-nums max-md:text-base">
-            {formatPaise(amount)}
-          </span>
-        </p>
+        <p className="text-xs text-muted-foreground">Incl. GST</p>
         <Button
           type="button"
           variant="ghost"
@@ -580,7 +601,7 @@ function LineItemRow({
           Remove
         </Button>
       </div>
-    </fieldset>
+    </div>
   )
 }
 
@@ -620,7 +641,7 @@ function TotalsSummary({
       aria-label="Total and taxes"
     >
       <h2 className="font-heading text-base font-medium">Total &amp; taxes</h2>
-      <dl className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
+      <dl className="flex flex-col gap-2 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5">
         <TotalsRow label="Subtotal" value={formatPaise(totals.subtotalPaise)} />
         {totals.discountPaise > 0 && (
           <TotalsRow
@@ -642,7 +663,7 @@ function TotalsSummary({
             value={formatPaise(totals.roundOffPaise)}
           />
         )}
-        <div className="border-t pt-2">
+        <div className="mt-2 rounded-2xl bg-zinc-900 px-4 py-3 text-white dark:bg-white dark:text-zinc-900">
           <TotalsRow
             label="Total amount"
             value={formatPaise(totals.totalPaise)}

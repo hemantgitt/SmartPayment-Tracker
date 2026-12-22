@@ -9,7 +9,7 @@ import { ClientAvatar } from "@/components/client-avatar"
 import { Logo } from "@/components/logo"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { InvoiceStatusDot } from "@/components/invoice-status-badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { formatDate, formatINR } from "@/lib/format"
@@ -110,35 +110,28 @@ export function MobileHome() {
             variant="outline"
             className="size-11 rounded-full bg-card"
           />
-          <Link
-            href="/dashboard/invoices"
-            aria-label="Search invoices"
-            className={buttonVariants({
-              variant: "outline",
-              size: "icon",
-              className: "size-11 rounded-full bg-card",
-            })}
+          {/* Display only for now: no click action. */}
+          <span
+            role="img"
+            aria-label="Search"
+            className="flex size-11 items-center justify-center rounded-full border bg-card"
           >
-            <SearchIcon />
-          </Link>
-          <Link
-            href="/dashboard/invoices?status=overdue"
+            <SearchIcon className="size-4" />
+          </span>
+          <span
+            role="img"
             aria-label={
               s.overdue.count
                 ? `${s.overdue.count} overdue invoices`
                 : "No overdue invoices"
             }
-            className={buttonVariants({
-              variant: "outline",
-              size: "icon",
-              className: "relative size-11 rounded-full bg-card",
-            })}
+            className="relative flex size-11 items-center justify-center rounded-full border bg-card"
           >
-            <BellIcon />
+            <BellIcon className="size-4" />
             {s.overdue.count > 0 && (
               <span className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive ring-2 ring-card" />
             )}
-          </Link>
+          </span>
         </div>
       </header>
 
