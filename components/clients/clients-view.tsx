@@ -91,12 +91,16 @@ export function ClientsView() {
   function handleSubmit(values: ClientFormValues) {
     if (editing) {
       updateClient(editing.id, values)
-      setList((prev) => prev.map((c) => (c.id === editing.id ? { ...c, ...values } : c)))
+      setList((prev) =>
+        prev.map((c) => (c.id === editing.id ? { ...c, ...values } : c))
+      )
       toast.success(`${values.name} updated`)
     } else {
       const created = addClient(values)
       setList((prev) => [created, ...prev])
-      toast.success(`${values.name} added`, { description: "You can now invoice this client." })
+      toast.success(`${values.name} added`, {
+        description: "You can now invoice this client.",
+      })
     }
     setSheetOpen(false)
   }
@@ -113,10 +117,10 @@ export function ClientsView() {
 
   return (
     <>
-      <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+        <CardHeader className="gap-4 max-md:px-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
-            <CardTitle>Clients</CardTitle>
+            <CardTitle className="max-md:hidden">Clients</CardTitle>
             <CardDescription>
               {list.length} {list.length === 1 ? "client" : "clients"}
             </CardDescription>
@@ -140,7 +144,7 @@ export function ClientsView() {
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="max-md:px-0">
           {list.length === 0 ? (
             <Empty className="border border-dashed">
               <EmptyHeader>
@@ -167,7 +171,8 @@ export function ClientsView() {
                 </EmptyMedia>
                 <EmptyTitle>No matching clients</EmptyTitle>
                 <EmptyDescription>
-                  Nothing matches &ldquo;{query.trim()}&rdquo;. Try a different name, GSTIN or state.
+                  Nothing matches &ldquo;{query.trim()}&rdquo;. Try a different
+                  name, GSTIN or state.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
@@ -198,17 +203,29 @@ export function ClientsView() {
                     {filtered.map((c) => (
                       <TableRow key={c.id}>
                         <TableCell className="font-medium">{c.name}</TableCell>
-                        <TableCell className="text-muted-foreground">{c.email}</TableCell>
-                        <TableCell className="tabular-nums">{formatPhone(c.phone)}</TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {c.email}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatPhone(c.phone)}
+                        </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {c.gstin || <span className="font-sans text-muted-foreground">Unregistered</span>}
+                          {c.gstin || (
+                            <span className="font-sans text-muted-foreground">
+                              Unregistered
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell>{c.state}</TableCell>
                         <TableCell className="text-right">
                           <Pending amount={getClientPending(c.id)} />
                         </TableCell>
                         <TableCell>
-                          <ClientActions client={c} onEdit={openEdit} onDelete={setDeleting} />
+                          <ClientActions
+                            client={c}
+                            onEdit={openEdit}
+                            onDelete={setDeleting}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -216,45 +233,47 @@ export function ClientsView() {
                 </Table>
               </div>
 
-              {/* Mobile: cards */}
-              <ul className="flex flex-col gap-3 xl:hidden">
-                {filtered.map((c) => (
-                  <li key={c.id}>
-                    <Card size="sm" className="shadow-xs">
-                      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                        <div className="min-w-0">
-                          <CardTitle className="truncate">{c.name}</CardTitle>
-                          <CardDescription className="truncate">{c.email}</CardDescription>
-                        </div>
-                        <ClientActions client={c} onEdit={openEdit} onDelete={setDeleting} />
-                      </CardHeader>
-                      <CardContent>
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Phone</dt>
-                            <dd className="tabular-nums">{formatPhone(c.phone)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">State</dt>
-                            <dd>{c.state}</dd>
-                          </div>
-                          <div className="min-w-0">
-                            <dt className="text-xs text-muted-foreground">GSTIN</dt>
-                            <dd className="truncate font-mono text-xs">
-                              {c.gstin || <span className="font-sans text-muted-foreground">Unregistered</span>}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs text-muted-foreground">Pending</dt>
-                            <dd>
-                              <Pending amount={getClientPending(c.id)} />
-                            </dd>
-                          </div>
-                        </dl>
-                      </CardContent>
-                    </Card>
-                  </li>
-                ))}
+              {/* Phones and tablets: compact rows. Tap a row to edit the client. */}
+              <ul className="flex flex-col divide-y border-y xl:hidden">
+                {filtered.map((c) => {
+                  const pending = getClientPending(c.id)
+                  return (
+                    <li key={c.id} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(c)}
+                        className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-left active:bg-muted"
+                      >
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="truncate font-medium">{c.name}</span>
+                          <span
+                            className={
+                              "shrink-0 font-semibold tabular-nums " +
+                              (pending > 0
+                                ? ""
+                                : "font-normal text-muted-foreground")
+                            }
+                          >
+                            {formatINR(pending)}
+                          </span>
+                        </span>
+                        <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                          <span className="truncate">
+                            {formatPhone(c.phone)} · {c.state}
+                          </span>
+                          <span className="shrink-0">
+                            {pending > 0 ? "Pending" : "Nothing due"}
+                          </span>
+                        </span>
+                      </button>
+                      <ClientActions
+                        client={c}
+                        onEdit={openEdit}
+                        onDelete={setDeleting}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
             </>
           )}
@@ -268,7 +287,10 @@ export function ClientsView() {
         onSubmit={handleSubmit}
       />
 
-      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+      <AlertDialog
+        open={!!deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>

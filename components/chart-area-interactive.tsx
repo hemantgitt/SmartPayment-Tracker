@@ -28,15 +28,15 @@ const chartConfig = {
 export function MonthlyChart() {
   const monthlyData = getMonthlyData()
   return (
-    <Card className="@container/card">
+    <Card className="@container/card max-md:[--card-spacing:--spacing(3)]">
       <CardHeader>
-        <CardTitle>Monthly Revenue</CardTitle>
-        <CardDescription>Invoiced vs collected, Jul – Dec 2026</CardDescription>
+        <CardTitle className="max-md:text-sm">Monthly Revenue</CardTitle>
+        <CardDescription className="max-md:hidden">Invoiced vs collected, Jul – Dec 2026</CardDescription>
       </CardHeader>
-      <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
+      <CardContent className="px-1 pt-0 sm:px-6 md:pt-6">
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-[260px] w-full"
+          className="aspect-auto h-[150px] w-full md:h-[260px]"
         >
           <BarChart data={monthlyData} barGap={4}>
             <CartesianGrid vertical={false} />
@@ -44,7 +44,7 @@ export function MonthlyChart() {
             <YAxis
               tickLine={false}
               axisLine={false}
-              width={56}
+              width={48}
               tickFormatter={formatINRCompact}
             />
             <ChartTooltip

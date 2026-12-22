@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/app-sidebar"
+import { TabletSidebar } from "@/components/tablet-sidebar"
 import { MobileNav } from "@/components/mobile-nav"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
@@ -12,7 +13,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         } as React.CSSProperties
       }
     >
-      <AppSidebar variant="inset" />
+      <TabletSidebar />
+      <AppSidebar variant="inset" collapsible="icon" />
       <SidebarInset className="max-md:pb-(--bottom-nav-height)">
         {children}
       </SidebarInset>
