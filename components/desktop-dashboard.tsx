@@ -29,7 +29,6 @@ import {
 import { formatINR, formatINRCompact } from "@/lib/format"
 import {
   clients,
-  currentUser,
   getClientName,
   getMonthlyData,
   getOverdueInvoices,
@@ -38,6 +37,7 @@ import {
   updateInvoice,
   type Invoice,
 } from "@/lib/mock-data"
+import { useUser } from "@/components/user-provider"
 import { cn } from "@/lib/utils"
 import {
   card,
@@ -189,6 +189,7 @@ function NeedsAttention({
 
 /* ---------- Page ---------- */
 export function DesktopDashboard() {
+  const user = useUser()
   const [hidden, setHidden] = React.useState(false)
   const [, setVersion] = React.useState(0) // re-render after mutating the mock data
 
@@ -252,7 +253,7 @@ export function DesktopDashboard() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">
-            Hello, {currentUser.name.split(" ")[0]}
+            Hello, {user.name.split(" ")[0]}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {late.length === 0

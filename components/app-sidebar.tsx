@@ -23,7 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { currentUser } from "@/lib/mock-data"
+import { useUser } from "@/components/user-provider"
 
 const navMain = [
   { title: "Dashboard", url: "/", icon: <LayoutDashboardIcon /> },
@@ -37,6 +37,7 @@ const navSecondary = [
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
+  const user = useUser()
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -61,7 +62,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={currentUser} />
+        <NavUser user={{ name: user.name, email: user.email, avatar: user.image }} />
       </SidebarFooter>
     </Sidebar>
   )

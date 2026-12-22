@@ -24,7 +24,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { currentUser, updateCurrentUser } from "@/lib/mock-data"
+import { updateProfileAction } from "@/app/actions/profile"
+import { useUser } from "@/components/user-provider"
 import { initialsOf } from "@/lib/utils"
 
 const MAX_PHOTO = 2 * 1024 * 1024
@@ -40,10 +41,12 @@ export function ProfileDialog({
   onSaved: () => void
 }) {
   const router = useRouter()
+  const user = useUser()
+  const [saving, setSaving] = React.useState(false)
   const fileRef = React.useRef<HTMLInputElement>(null)
-  const [name, setName] = React.useState(currentUser.name)
-  const [phone, setPhone] = React.useState(currentUser.phone)
-  const [avatar, setAvatar] = React.useState(currentUser.avatar)
+  const [name, setName] = React.useState(user.name)
+  const [phone, setPhone] = React.useState(user.phone)
+  const [avatar, setAvatar] = React.useState(user.image)
   const [errors, setErrors] = React.useState<{
     name?: string
     phone?: string
@@ -53,11 +56,11 @@ export function ProfileDialog({
   // Start from the saved values each time the dialog opens.
   React.useEffect(() => {
     if (!open) return
-    setName(currentUser.name)
-    setPhone(currentUser.phone)
-    setAvatar(currentUser.avatar)
+    setName(user.name)
+    setPhone(user.phone)
+    setAvatar(user.image)
     setErrors({})
-  }, [open])
+  }, [open, user])
 
   function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -69,15 +72,39 @@ export function ProfileDialog({
       return setErrors((p) => ({ ...p, photo: "Image must be under 2 MB." }))
     const reader = new FileReader()
     reader.onload = () => {
-      setAvatar(String(reader.result))
-      setErrors((p) => ({ ...p, photo: undefined }))
+      // Shrink to a 256px square so the saved photo stays small.
+      const img = new Image()
+      img.onload = () => {
+        const size = 256
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = size
+        const side = Math.min(img.width, img.height)
+        canvas
+          .getContext("2d")
+          ?.drawImage(
+            img,
+            (img.width - side) / 2,
+            (img.height - side) / 2,
+            side,
+            side,
+            0,
+            0,
+            size,
+            size
+          )
+        setAvatar(canvas.toDataURL("image/jpeg", 0.85))
+        setErrors((p) => ({ ...p, photo: undefined }))
+      }
+      img.onerror = () =>
+        setErrors((p) => ({ ...p, photo: "Couldn't read that image." }))
+      img.src = String(reader.result)
     }
     reader.onerror = () =>
       setErrors((p) => ({ ...p, photo: "Couldn't read that image." }))
     reader.readAsDataURL(file)
   }
 
-  function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault()
     const next: typeof errors = {}
     if (!name.trim()) next.name = "Enter your name."
@@ -85,7 +112,11 @@ export function ProfileDialog({
       next.phone = "Enter a 10-digit mobile number."
     setErrors(next)
     if (Object.keys(next).length) return
-    updateCurrentUser({ name: name.trim(), phone: phone.trim(), avatar })
+    setSaving(true)
+    const res = await updateProfileAction({ name, phone, image: avatar })
+    setSaving(false)
+    if (!res.ok) return toast.error(res.error)
+    router.refresh() // reload the user in the layout so the header updates
     onSaved()
     onOpenChange(false)
     toast.success("Profile updated")
@@ -169,7 +200,7 @@ export function ProfileDialog({
             </Field>
             <Field>
               <FieldLabel htmlFor="p-email">Email</FieldLabel>
-              <Input id="p-email" value={currentUser.email} disabled readOnly />
+              <Input id="p-email" value={user.email} disabled readOnly />
               <p className="text-xs text-muted-foreground">
                 Email can&apos;t be changed.
               </p>
@@ -190,7 +221,9 @@ export function ProfileDialog({
             >
               <LogOutIcon /> Log out
             </Button>
-            <Button type="submit">Save changes</Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
