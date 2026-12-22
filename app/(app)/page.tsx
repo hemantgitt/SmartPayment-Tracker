@@ -1,7 +1,11 @@
+import type { Metadata } from "next"
+
 import { MonthlyChart } from "@/components/chart-area-interactive"
 import { RecentInvoices } from "@/components/recent-invoices"
 import { SectionCards } from "@/components/section-cards"
 import { SiteHeader } from "@/components/site-header"
+
+export const metadata: Metadata = { title: "Dashboard" }
 
 export default function DashboardPage() {
   return (

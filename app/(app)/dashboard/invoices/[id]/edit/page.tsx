@@ -1,5 +1,9 @@
+import type { Metadata } from "next"
+
 import { InvoiceEditView } from "@/components/invoices/invoice-edit-view"
 import { SiteHeader } from "@/components/site-header"
+
+export const metadata: Metadata = { title: "Edit invoice" }
 
 export default async function EditInvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

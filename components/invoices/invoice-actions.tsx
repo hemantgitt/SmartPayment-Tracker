@@ -35,7 +35,7 @@ export function InvoiceActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" className="size-8" />}
+        render={<Button variant="ghost" size="icon" />}
       >
         <MoreHorizontalIcon />
         <span className="sr-only">Actions for {invoice.id}</span>

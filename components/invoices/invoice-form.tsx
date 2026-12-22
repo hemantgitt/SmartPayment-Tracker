@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { DatePicker } from "@/components/invoices/date-picker"
 import { toISODate } from "@/components/invoices/date-range-filter"
 import { InvoiceDocument } from "@/components/invoices/invoice-document"
+import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -38,25 +39,23 @@ import {
   clients,
   getInvoiceLineItems,
   getNextInvoiceNumber,
+  invoiceSettings,
   isIntraState,
   updateInvoice,
   type Invoice,
   type InvoiceStatus,
 } from "@/lib/mock-data"
 
-const clientItems = clients.map((c) => ({ value: c.id, label: c.name }))
 const gstItems = GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))
 
-const DEFAULT_TERMS_DAYS = 15
-
-let keyCounter = 0
-const newItem = (): LineItemFormValues => ({
-  key: `item-${++keyCounter}`,
+// Keys come from the form (never a module-level counter), so server and client render the same ids.
+const newItem = (key: string): LineItemFormValues => ({
+  key,
   description: "",
   quantity: "1",
   rate: "",
   discount: "0",
-  gst: "18",
+  gst: String(invoiceSettings.defaultGst),
 })
 
 /** 150000 -> "1500", 150050 -> "1500.50" (what the rate field shows). */
@@ -68,8 +67,8 @@ function valuesFromInvoice(inv: Invoice): InvoiceFormValues {
     clientId: inv.clientId,
     issueDate: inv.issueDate,
     dueDate: inv.dueDate,
-    items: getInvoiceLineItems(inv).map((li) => ({
-      key: `item-${++keyCounter}`,
+    items: getInvoiceLineItems(inv).map((li, i) => ({
+      key: `item-${i + 1}`,
       description: li.description,
       quantity: String(li.quantity),
       rate: paiseToField(li.ratePaise),
@@ -89,6 +88,9 @@ function addDays(iso: string, days: number) {
 export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
   const editing = !!invoice
+  // Keys for rows added later; the initial rows use item-1..n.
+  const nextKey = React.useRef(1000)
+  const clientItems = clients.map((c) => ({ value: c.id, label: c.name }))
 
   // Fixed for the lifetime of the page so it can't change while editing.
   const [invoiceNumber] = React.useState(() => invoice?.id ?? getNextInvoiceNumber())
@@ -98,9 +100,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     return {
       clientId: "",
       issueDate: today,
-      dueDate: addDays(today, DEFAULT_TERMS_DAYS),
-      items: [newItem()],
-      notes: "",
+      dueDate: addDays(today, invoiceSettings.dueDays),
+      items: [newItem("item-1")],
+      notes: invoiceSettings.notes,
     }
   })
   // Once the user picks a due date themselves, stop auto-moving it with the issue date.
@@ -177,7 +179,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
         e.preventDefault()
         save("sent")
       }}
-      className="grid items-start gap-6 lg:grid-cols-2"
+      className="grid items-start gap-6 max-md:pb-20 lg:grid-cols-2"
     >
       <div className="flex min-w-0 flex-col gap-6">
         <Card>
@@ -235,7 +237,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                     onChange={(iso) =>
                       patch({
                         issueDate: iso,
-                        ...(dueEdited ? {} : { dueDate: addDays(iso, DEFAULT_TERMS_DAYS) }),
+                        ...(dueEdited ? {} : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
                       })
                     }
                   />
@@ -289,7 +291,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
               type="button"
               variant="outline"
               className="self-start"
-              onClick={() => patch({ items: [...values.items, newItem()] })}
+              onClick={() => patch({ items: [...values.items, newItem(`item-${++nextKey.current}`)] })}
             >
               <PlusIcon />
               Add line item
@@ -330,23 +332,23 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </CardContent>
         </Card>
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Link href={cancelHref} className={buttonVariants({ variant: "ghost" })}>
+        <StickyActions className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Link href={cancelHref} className={buttonVariants({ variant: "ghost", className: "max-md:flex-1" })}>
             Cancel
           </Link>
           {isDraft ? (
             <>
-              <Button type="button" variant="outline" onClick={() => save("draft")}>
+              <Button type="button" variant="outline" className="max-md:flex-1" onClick={() => save("draft")}>
                 Save draft
               </Button>
-              <Button type="submit">Save &amp; send</Button>
+              <Button type="submit" className="max-md:flex-1">Save &amp; send</Button>
             </>
           ) : (
-            <Button type="button" onClick={() => save("draft")}>
+            <Button type="button" className="max-md:flex-1" onClick={() => save("draft")}>
               Save changes
             </Button>
           )}
-        </div>
+        </StickyActions>
       </div>
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}

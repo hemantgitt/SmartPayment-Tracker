@@ -86,11 +86,6 @@ const statusItems = TABS.map((t) => ({
   label: t.value === "all" ? "All statuses" : t.label,
 }))
 
-const clientItems = [
-  { value: "all", label: "All clients" },
-  ...clients.map((c) => ({ value: c.id, label: c.name })),
-]
-
 function DueDate({ inv }: { inv: Invoice }) {
   return (
     <span className={inv.status === "overdue" ? "font-medium text-destructive" : undefined}>
@@ -100,6 +95,10 @@ function DueDate({ inv }: { inv: Invoice }) {
 }
 
 export function InvoicesView() {
+  const clientItems = [
+    { value: "all", label: "All clients" },
+    ...clients.map((c) => ({ value: c.id, label: c.name })),
+  ]
   // Newest first.
   const [list, setList] = React.useState<Invoice[]>(() =>
     [...initialInvoices].sort(
@@ -265,7 +264,7 @@ export function InvoicesView() {
           ) : (
             <>
               {/* Desktop / tablet: table */}
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -305,11 +304,11 @@ export function InvoicesView() {
               </div>
 
               {/* Mobile: cards */}
-              <ul className="flex flex-col gap-3 md:hidden">
+              <ul className="flex flex-col gap-3 lg:hidden">
                 {visible.map((inv) => (
                   <li key={inv.id}>
                     <Card size="sm" className="shadow-xs">
-                      <CardHeader className="flex-row items-start justify-between gap-2">
+                      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                         <div className="min-w-0">
                           <CardTitle className="tabular-nums">
                             <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">

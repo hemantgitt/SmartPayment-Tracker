@@ -1,5 +1,9 @@
+import type { Metadata } from "next"
+
 import { InvoiceDetailView } from "@/components/invoices/invoice-detail-view"
 import { SiteHeader } from "@/components/site-header"
+
+export const metadata: Metadata = { title: "Invoice" }
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

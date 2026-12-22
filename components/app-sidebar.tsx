@@ -4,7 +4,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import * as React from "react"
 import {
-  CircleHelpIcon,
   FileTextIcon,
   LayoutDashboardIcon,
   ReceiptIndianRupeeIcon,
@@ -26,7 +25,6 @@ import {
 } from "@/components/ui/sidebar"
 import { currentUser } from "@/lib/mock-data"
 
-// Only the dashboard exists so far; other screens are added one at a time.
 const navMain = [
   { title: "Dashboard", url: "/", icon: <LayoutDashboardIcon /> },
   { title: "Invoices", url: "/dashboard/invoices", icon: <FileTextIcon /> },
@@ -34,8 +32,7 @@ const navMain = [
 ]
 
 const navSecondary = [
-  { title: "Settings", url: "#", icon: <Settings2Icon /> },
-  { title: "Get Help", url: "#", icon: <CircleHelpIcon /> },
+  { title: "Settings", url: "/dashboard/settings", icon: <Settings2Icon /> },
 ]
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {

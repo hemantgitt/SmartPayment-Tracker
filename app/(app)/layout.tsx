@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/app-sidebar"
+import { MobileNav } from "@/components/mobile-nav"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,7 +13,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       }
     >
       <AppSidebar variant="inset" />
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset className="max-md:pb-(--bottom-nav-height)">
+        {children}
+      </SidebarInset>
+      <MobileNav />
     </SidebarProvider>
   )
 }

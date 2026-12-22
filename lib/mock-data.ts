@@ -47,8 +47,29 @@ export type Invoice = {
 }
 
 // The business issuing the invoices. Its state decides CGST + SGST vs IGST.
-export const business = {
+// Edited from /dashboard/settings; everything reads it at render time.
+export type Business = {
+  name: string
+  /** Data URL of the uploaded logo, or "" for none. */
+  logo: string
+  email: string
+  phone: string
+  address: string
+  gstin: string
+  state: string
+  bank: {
+    accountName: string
+    bankName: string
+    accountNumber: string
+    ifsc: string
+  }
+  /** Optional: "" hides the UPI block on invoices. */
+  upiId: string
+}
+
+export const business: Business = {
   name: "Hemant Jha Consulting",
+  logo: "",
   email: "hemant@example.com",
   phone: "9845012345",
   address: "42, 5th Cross, Indiranagar, Bengaluru, Karnataka 560038",
@@ -61,6 +82,27 @@ export const business = {
     ifsc: "HDFC0000123",
   },
   upiId: "hemantjha@okhdfcbank",
+}
+
+/** Defaults applied when creating a new invoice. */
+export const invoiceSettings = {
+  /** Invoice numbers look like <prefix>-<year>-<4 digits>. */
+  prefix: "INV",
+  dueDays: 15,
+  defaultGst: 18,
+  notes: "",
+}
+
+export type InvoiceSettings = typeof invoiceSettings
+
+export function updateBusiness(patch: Partial<Omit<Business, "bank">> & { bank?: Partial<Business["bank"]> }) {
+  const { bank, ...rest } = patch
+  Object.assign(business, rest)
+  if (bank) Object.assign(business.bank, bank)
+}
+
+export function updateInvoiceSettings(patch: Partial<InvoiceSettings>) {
+  Object.assign(invoiceSettings, patch)
 }
 
 export const currentUser = {
@@ -119,9 +161,9 @@ function seedPublicId(id: string) {
 
 export const invoices: Invoice[] = seedInvoices.map((i) => ({ ...i, publicId: seedPublicId(i.id) }))
 
-/** Next free number in the INV-<year>-<4 digits> sequence. */
+/** Next free number in the <prefix>-<year>-<4 digits> sequence. */
 export function getNextInvoiceNumber(year = new Date().getFullYear()) {
-  const prefix = `INV-${year}-`
+  const prefix = `${invoiceSettings.prefix}-${year}-`
   const last = invoices
     .filter((i) => i.id.startsWith(prefix))
     .reduce((max, i) => Math.max(max, Number(i.id.slice(prefix.length)) || 0), 0)
@@ -151,6 +193,22 @@ export function updateInvoice(id: string, patch: Partial<Omit<Invoice, "id" | "p
 export function deleteInvoice(id: string) {
   const i = invoices.findIndex((inv) => inv.id === id)
   if (i !== -1) invoices.splice(i, 1)
+}
+
+export function addClient(values: Omit<Client, "id">): Client {
+  const created = { id: `c${Date.now()}`, ...values }
+  clients.unshift(created)
+  return created
+}
+
+export function updateClient(id: string, values: Omit<Client, "id">) {
+  const i = clients.findIndex((c) => c.id === id)
+  if (i !== -1) clients[i] = { id, ...values }
+}
+
+export function deleteClient(id: string) {
+  const i = clients.findIndex((c) => c.id === id)
+  if (i !== -1) clients.splice(i, 1)
 }
 
 // ---- Lookups ----
@@ -199,34 +257,41 @@ export function getClientPending(clientId: string) {
 const sum = (list: Invoice[]) => list.reduce((t, i) => t + i.amount, 0)
 const byStatus = (s: InvoiceStatus) => invoices.filter((i) => i.status === s)
 
-export const dashboardStats = {
-  revenue: { amount: sum(byStatus("paid")), count: byStatus("paid").length },
-  pending: { amount: sum(byStatus("sent")), count: byStatus("sent").length },
-  overdue: { amount: sum(byStatus("overdue")), count: byStatus("overdue").length },
-  clients: {
-    total: clients.length,
-    billedRecently: new Set(
-      invoices.filter((i) => i.issueDate >= "2026-10-01").map((i) => i.clientId)
-    ).size,
-  },
+// These are functions (not constants) so they always reflect the latest mock data.
+export function getDashboardStats() {
+  return {
+    revenue: { amount: sum(byStatus("paid")), count: byStatus("paid").length },
+    pending: { amount: sum(byStatus("sent")), count: byStatus("sent").length },
+    overdue: { amount: sum(byStatus("overdue")), count: byStatus("overdue").length },
+    clients: {
+      total: clients.length,
+      billedRecently: new Set(
+        invoices.filter((i) => i.issueDate >= "2026-10-01").map((i) => i.clientId)
+      ).size,
+    },
+  }
 }
 
 const MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
 const MONTH_LABELS = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-export const monthlyData = MONTHS.map((m, i) => {
-  // Drafts haven't been sent yet, so they don't count as invoiced.
-  const inMonth = invoices.filter(
-    (inv) => inv.status !== "draft" && inv.issueDate.startsWith(m)
-  )
-  return {
-    month: MONTH_LABELS[i],
-    invoiced: sum(inMonth),
-    collected: sum(inMonth.filter((inv) => inv.status === "paid")),
-  }
-})
+export function getMonthlyData() {
+  return MONTHS.map((m, i) => {
+    // Drafts haven't been sent yet, so they don't count as invoiced.
+    const inMonth = invoices.filter(
+      (inv) => inv.status !== "draft" && inv.issueDate.startsWith(m)
+    )
+    return {
+      month: MONTH_LABELS[i],
+      invoiced: sum(inMonth),
+      collected: sum(inMonth.filter((inv) => inv.status === "paid")),
+    }
+  })
+}
 
-export const recentInvoices = [...invoices]
-  .filter((i) => i.status !== "draft")
-  .sort((a, b) => b.issueDate.localeCompare(a.issueDate))
-  .slice(0, 8)
+export function getRecentInvoices() {
+  return [...invoices]
+    .filter((i) => i.status !== "draft")
+    .sort((a, b) => b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id))
+    .slice(0, 8)
+}

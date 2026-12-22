@@ -44,7 +44,14 @@ import { ClientActions } from "@/components/clients/client-actions"
 import { ClientFormSheet } from "@/components/clients/client-form-sheet"
 import { formatPhone, type ClientFormValues } from "@/lib/client-validation"
 import { formatINR } from "@/lib/format"
-import { clients as initialClients, getClientPending, type Client } from "@/lib/mock-data"
+import {
+  addClient,
+  clients as storedClients,
+  deleteClient,
+  getClientPending,
+  updateClient,
+  type Client,
+} from "@/lib/mock-data"
 
 function Pending({ amount }: { amount: number }) {
   return amount > 0 ? (
@@ -57,7 +64,7 @@ function Pending({ amount }: { amount: number }) {
 }
 
 export function ClientsView() {
-  const [list, setList] = React.useState<Client[]>(initialClients)
+  const [list, setList] = React.useState<Client[]>(() => [...storedClients])
   const [query, setQuery] = React.useState("")
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<Client | null>(null)
@@ -83,10 +90,12 @@ export function ClientsView() {
 
   function handleSubmit(values: ClientFormValues) {
     if (editing) {
+      updateClient(editing.id, values)
       setList((prev) => prev.map((c) => (c.id === editing.id ? { ...c, ...values } : c)))
       toast.success(`${values.name} updated`)
     } else {
-      setList((prev) => [{ id: `c${Date.now()}`, ...values }, ...prev])
+      const created = addClient(values)
+      setList((prev) => [created, ...prev])
       toast.success(`${values.name} added`, { description: "You can now invoice this client." })
     }
     setSheetOpen(false)
@@ -94,6 +103,7 @@ export function ClientsView() {
 
   function confirmDelete() {
     if (!deleting) return
+    deleteClient(deleting.id)
     setList((prev) => prev.filter((c) => c.id !== deleting.id))
     toast.success(`${deleting.name} deleted`)
     setDeleting(null)
@@ -169,7 +179,7 @@ export function ClientsView() {
           ) : (
             <>
               {/* Desktop / tablet: table */}
-              <div className="hidden md:block">
+              <div className="hidden xl:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -207,11 +217,11 @@ export function ClientsView() {
               </div>
 
               {/* Mobile: cards */}
-              <ul className="flex flex-col gap-3 md:hidden">
+              <ul className="flex flex-col gap-3 xl:hidden">
                 {filtered.map((c) => (
                   <li key={c.id}>
                     <Card size="sm" className="shadow-xs">
-                      <CardHeader className="flex-row items-start justify-between gap-2">
+                      <CardHeader className="grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                         <div className="min-w-0">
                           <CardTitle className="truncate">{c.name}</CardTitle>
                           <CardDescription className="truncate">{c.email}</CardDescription>
