@@ -13,8 +13,10 @@ import {
 import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 
+import { ClientAvatar } from "@/components/client-avatar"
 import {
   InvoiceStatusBadge,
+  InvoiceStatusDot,
   statusLabel,
 } from "@/components/invoice-status-badge"
 import { InvoiceActions } from "@/components/invoices/invoice-actions"
@@ -238,7 +240,7 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
                   variant={tab === t.value ? "default" : "outline"}
                   aria-pressed={tab === t.value}
                   onClick={() => setTab(t.value as Tab)}
-                  className="shrink-0 rounded-full"
+                  className={`shrink-0 rounded-full ${tab === t.value ? "bg-foreground text-background hover:bg-foreground/90" : ""}`}
                 >
                   {t.value === "all" ? "All" : t.label}
                   <span className="tabular-nums opacity-70">
@@ -383,21 +385,29 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
                   <li key={inv.id} className="flex items-center gap-1">
                     <Link
                       href={`/dashboard/invoices/${inv.id}`}
-                      className="flex min-w-0 flex-1 flex-col gap-1 py-3 active:bg-muted"
+                      className="flex min-w-0 flex-1 items-center gap-3 py-3 active:bg-muted"
                     >
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className="truncate font-medium">
-                          {getClientName(inv.clientId)}
+                      <ClientAvatar name={getClientName(inv.clientId)} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="flex min-w-0 items-baseline gap-1.5">
+                            <span className="truncate font-semibold">
+                              {getClientName(inv.clientId)}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              #{inv.id.slice(-4)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-semibold tabular-nums">
+                            {formatINR(inv.amount)}
+                          </span>
                         </span>
-                        <span className="shrink-0 font-semibold tabular-nums">
-                          {formatINR(inv.amount)}
+                        <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                          <span className="truncate tabular-nums">
+                            Due <DueDate inv={inv} />
+                          </span>
+                          <InvoiceStatusDot status={inv.status} />
                         </span>
-                      </span>
-                      <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="truncate tabular-nums">
-                          {inv.id} · Due <DueDate inv={inv} />
-                        </span>
-                        <InvoiceStatusBadge status={inv.status} />
                       </span>
                     </Link>
                     {actions(inv)}

@@ -17,7 +17,7 @@ const config: Record<
   sent: {
     label: "Sent",
     variant: "secondary",
-    className: "bg-info/10 text-info",
+    className: "bg-warning/10 text-warning",
   },
   paid: {
     label: "Paid",
@@ -35,5 +35,30 @@ export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
     <Badge variant={variant} className={className}>
       {label}
     </Badge>
+  )
+}
+
+const dotColor: Record<InvoiceStatus, string> = {
+  draft: "bg-muted-foreground",
+  sent: "bg-warning",
+  paid: "bg-success",
+  overdue: "bg-destructive",
+}
+const dotText: Record<InvoiceStatus, string> = {
+  draft: "text-muted-foreground",
+  sent: "text-warning",
+  paid: "text-success",
+  overdue: "text-destructive",
+}
+
+/** Compact "• Paid" status for list rows. */
+export function InvoiceStatusDot({ status }: { status: InvoiceStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${dotText[status]}`}
+    >
+      <span className={`size-1.5 rounded-full ${dotColor[status]}`} />
+      {config[status].label}
+    </span>
   )
 }

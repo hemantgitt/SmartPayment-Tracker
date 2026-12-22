@@ -19,29 +19,37 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDate, formatINR } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { getClientName, getRecentInvoices } from "@/lib/mock-data"
 
-export function RecentInvoices() {
+export function RecentInvoices({ className }: { className?: string }) {
   const recentInvoices = getRecentInvoices()
   return (
-    <Card className="max-md:gap-1 max-md:[--card-spacing:--spacing(3)]">
+    <Card
+      className={cn(
+        "max-md:gap-1 max-md:[--card-spacing:--spacing(3)]",
+        className
+      )}
+    >
       <CardHeader>
         <CardTitle className="max-md:text-sm">Recent Invoices</CardTitle>
         <CardDescription className="max-md:hidden">
           Your latest {recentInvoices.length} invoices
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="md:max-h-56 md:overflow-y-auto @4xl/main:max-h-none @4xl/main:min-h-0 @4xl/main:flex-1">
         {/* Phones: 5 compact rows */}
         <ul className="-mx-3 divide-y md:hidden">
-          {recentInvoices.slice(0, 5).map((inv) => (
+          {recentInvoices.slice(0, 2).map((inv) => (
             <li key={inv.id}>
               <Link
                 href={`/dashboard/invoices/${inv.id}`}
                 className="flex flex-col gap-1 px-3 py-2.5 active:bg-muted"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="truncate font-medium">{getClientName(inv.clientId)}</span>
+                  <span className="truncate font-medium">
+                    {getClientName(inv.clientId)}
+                  </span>
                   <span className="shrink-0 text-sm font-semibold tabular-nums">
                     {formatINR(inv.amount)}
                   </span>
@@ -56,9 +64,17 @@ export function RecentInvoices() {
             </li>
           ))}
           {recentInvoices.length === 0 && (
-            <li className="py-6 text-center text-sm text-muted-foreground">No invoices sent yet.</li>
+            <li className="py-6 text-center text-sm text-muted-foreground">
+              No invoices sent yet.
+            </li>
           )}
         </ul>
+        <Link
+          href="/dashboard/invoices"
+          className="-mb-1 block pt-2 text-center text-sm font-medium text-primary md:hidden"
+        >
+          View all invoices
+        </Link>
 
         <div className="max-md:hidden">
           <Table>

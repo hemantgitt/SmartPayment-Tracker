@@ -3,16 +3,28 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { PlusIcon, Trash2Icon } from "lucide-react"
+import { CheckCircle2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
+import { ClientAvatar } from "@/components/client-avatar"
 import { DatePicker } from "@/components/invoices/date-picker"
 import { toISODate } from "@/components/invoices/date-range-filter"
 import { InvoiceDocument } from "@/components/invoices/invoice-document"
 import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -93,7 +105,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const clientItems = clients.map((c) => ({ value: c.id, label: c.name }))
 
   // Fixed for the lifetime of the page so it can't change while editing.
-  const [invoiceNumber] = React.useState(() => invoice?.id ?? getNextInvoiceNumber())
+  const [invoiceNumber] = React.useState(
+    () => invoice?.id ?? getNextInvoiceNumber()
+  )
   const [values, setValues] = React.useState<InvoiceFormValues>(() => {
     if (invoice) return valuesFromInvoice(invoice)
     const today = toISODate(new Date())
@@ -113,16 +127,21 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const intraState = client ? isIntraState(client) : null
 
   const totals = React.useMemo(
-    () => calculateInvoice(values.items.map(toLineItemInput), intraState === true),
+    () =>
+      calculateInvoice(values.items.map(toLineItemInput), intraState === true),
     [values.items, intraState]
   )
 
-  const previewItems = values.items.map((it) => ({ description: it.description, ...toLineItemInput(it) }))
+  const previewItems = values.items.map((it) => ({
+    description: it.description,
+    ...toLineItemInput(it),
+  }))
 
   const errors = validateInvoice(values)
   const showErrors = submitted
 
-  const patch = (p: Partial<InvoiceFormValues>) => setValues((v) => ({ ...v, ...p }))
+  const patch = (p: Partial<InvoiceFormValues>) =>
+    setValues((v) => ({ ...v, ...p }))
   const patchItem = (key: string, p: Partial<LineItemFormValues>) =>
     setValues((v) => ({
       ...v,
@@ -149,16 +168,25 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
     if (invoice) {
       // Editing keeps the current status, except "Save & send" on a draft.
-      const next = status === "sent" && invoice.status === "draft" ? "sent" : invoice.status
+      const next =
+        status === "sent" && invoice.status === "draft"
+          ? "sent"
+          : invoice.status
       updateInvoice(invoice.id, { ...fields, status: next })
-      toast.success(next === "sent" && invoice.status === "draft" ? `${invoice.id} sent` : `${invoice.id} updated`)
+      toast.success(
+        next === "sent" && invoice.status === "draft"
+          ? `${invoice.id} sent`
+          : `${invoice.id} updated`
+      )
       router.push(`/dashboard/invoices/${invoice.id}`)
       return
     }
 
     addInvoice({ id: invoiceNumber, status, ...fields })
     toast.success(
-      status === "draft" ? `${invoiceNumber} saved as draft` : `${invoiceNumber} sent`,
+      status === "draft"
+        ? `${invoiceNumber} saved as draft`
+        : `${invoiceNumber} sent`,
       {
         description:
           status === "sent" && client
@@ -170,7 +198,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   }
 
   const isDraft = !invoice || invoice.status === "draft"
-  const cancelHref = invoice ? `/dashboard/invoices/${invoice.id}` : "/dashboard/invoices"
+  const cancelHref = invoice
+    ? `/dashboard/invoices/${invoice.id}`
+    : "/dashboard/invoices"
 
   return (
     <form
@@ -179,19 +209,26 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
         e.preventDefault()
         save("sent")
       }}
-      className="grid items-start gap-6 max-md:pb-20 lg:grid-cols-2"
+      className="grid items-start gap-6 max-md:pb-20 max-md:**:data-[slot=input]:bg-muted/60 max-md:**:data-[slot=select-trigger]:bg-muted/60 max-md:**:data-[slot=textarea]:bg-muted/60 lg:grid-cols-2"
     >
       <div className="flex min-w-0 flex-col gap-6">
-        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
-          <CardHeader className="max-md:px-0">
+        <Card>
+          <CardHeader>
             <CardTitle>Invoice details</CardTitle>
-            <CardDescription>Who you&apos;re billing and when it&apos;s due.</CardDescription>
+            <CardDescription>
+              Who you&apos;re billing and when it&apos;s due.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="max-md:px-0">
+          <CardContent>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="invoice-number">Invoice number</FieldLabel>
-                <Input id="invoice-number" value={invoiceNumber} readOnly className="font-mono" />
+                <Input
+                  id="invoice-number"
+                  value={invoiceNumber}
+                  readOnly
+                  className="font-mono"
+                />
               </Field>
 
               <Field data-invalid={showErrors && !!errors.clientId}>
@@ -218,6 +255,18 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 </Select>
                 {showErrors && <FieldError>{errors.clientId}</FieldError>}
                 {client && (
+                  <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
+                    <ClientAvatar name={client.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{client.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {client.email}
+                      </p>
+                    </div>
+                    <CheckCircle2Icon className="size-6 shrink-0 text-primary" />
+                  </div>
+                )}
+                {client && (
                   <p className="text-xs text-muted-foreground">
                     {client.state} ·{" "}
                     {intraState
@@ -227,7 +276,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 )}
               </Field>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <Field data-invalid={showErrors && !!errors.issueDate}>
                   <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
                   <DatePicker
@@ -237,7 +286,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                     onChange={(iso) =>
                       patch({
                         issueDate: iso,
-                        ...(dueEdited ? {} : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
+                        ...(dueEdited
+                          ? {}
+                          : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
                       })
                     }
                   />
@@ -262,12 +313,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </CardContent>
         </Card>
 
-        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0 max-md:border-t max-md:pt-6">
-          <CardHeader className="max-md:px-0">
+        <Card>
+          <CardHeader>
             <CardTitle>Line items</CardTitle>
             <CardDescription>Rates are in ₹ and exclude GST.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4 max-md:px-0">
+          <CardContent className="flex flex-col gap-4">
             {values.items.map((item, i) => (
               <LineItemRow
                 key={item.key}
@@ -278,7 +329,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 canRemove={values.items.length > 1}
                 onChange={(p) => patchItem(item.key, p)}
                 onRemove={() =>
-                  patch({ items: values.items.filter((it) => it.key !== item.key) })
+                  patch({
+                    items: values.items.filter((it) => it.key !== item.key),
+                  })
                 }
               />
             ))}
@@ -290,21 +343,32 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
             <Button
               type="button"
               variant="outline"
-              className="self-start"
-              onClick={() => patch({ items: [...values.items, newItem(`item-${++nextKey.current}`)] })}
+              className="self-start max-md:w-full max-md:rounded-full max-md:bg-muted/60 max-md:text-primary"
+              onClick={() =>
+                patch({
+                  items: [
+                    ...values.items,
+                    newItem(`item-${++nextKey.current}`),
+                  ],
+                })
+              }
             >
               <PlusIcon />
-              Add line item
+              Add new line
             </Button>
           </CardContent>
         </Card>
 
-        <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0 max-md:border-t max-md:pt-6">
-          <CardHeader className="max-md:px-0">
+        <TotalsSummary totals={totals} intraState={intraState} />
+
+        <Card>
+          <CardHeader>
             <CardTitle>Notes</CardTitle>
-            <CardDescription>Optional. Shown at the bottom of the invoice.</CardDescription>
+            <CardDescription>
+              Optional. Shown at the bottom of the invoice.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="max-md:px-0">
+          <CardContent>
             <Field data-invalid={showErrors && !!errors.notes}>
               <FieldLabel htmlFor="notes" className="sr-only">
                 Notes
@@ -322,7 +386,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 <span
                   className={
                     "ml-auto text-xs tabular-nums " +
-                    (values.notes.length > NOTES_MAX ? "text-destructive" : "text-muted-foreground")
+                    (values.notes.length > NOTES_MAX
+                      ? "text-destructive"
+                      : "text-muted-foreground")
                   }
                 >
                   {values.notes.length}/{NOTES_MAX}
@@ -332,19 +398,36 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </CardContent>
         </Card>
 
-        <StickyActions className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Link href={cancelHref} className={buttonVariants({ variant: "ghost", className: "max-md:flex-1" })}>
+        <StickyActions className="flex flex-col-reverse gap-2 max-md:items-center sm:flex-row sm:justify-end">
+          <div className="mr-auto min-w-0 md:hidden">
+            <p className="text-xs text-muted-foreground">Total</p>
+            <p className="truncate text-lg leading-tight font-semibold tabular-nums">
+              {formatPaise(totals.totalPaise)}
+            </p>
+          </div>
+          <Link
+            href={cancelHref}
+            className={buttonVariants({
+              variant: "ghost",
+              className: "max-md:hidden",
+            })}
+          >
             Cancel
           </Link>
           {isDraft ? (
             <>
-              <Button type="button" variant="outline" className="max-md:flex-1" onClick={() => save("draft")}>
+              <Button
+                type="button"
+                variant="outline"
+                className="max-md:bg-card"
+                onClick={() => save("draft")}
+              >
                 Save draft
               </Button>
-              <Button type="submit" className="max-md:flex-1">Save &amp; send</Button>
+              <Button type="submit">Save &amp; send</Button>
             </>
           ) : (
-            <Button type="button" className="max-md:flex-1" onClick={() => save("draft")}>
+            <Button type="button" onClick={() => save("draft")}>
               Save changes
             </Button>
           )}
@@ -353,7 +436,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
       <div className="min-w-0 lg:sticky lg:top-4">
-        <h2 className="mb-2 text-sm font-medium text-muted-foreground">Preview</h2>
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+          Preview
+        </h2>
         <InvoiceDocument
           number={invoiceNumber}
           status={invoice?.status ?? "draft"}
@@ -391,8 +476,10 @@ function LineItemRow({
   const n = index + 1
 
   return (
-    <fieldset className="@container flex flex-col gap-3 rounded-lg border p-3">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">Item {n}</legend>
+    <fieldset className="@container flex flex-col gap-3 rounded-lg border p-3 max-md:rounded-xl max-md:bg-muted/40">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">
+        Item {n}
+      </legend>
 
       <Field data-invalid={!!errors.description}>
         <FieldLabel htmlFor={id("desc")}>Description</FieldLabel>
@@ -420,7 +507,10 @@ function LineItemRow({
           <FieldError>{errors.quantity}</FieldError>
         </Field>
 
-        <Field data-invalid={!!errors.rate}>
+        <Field
+          data-invalid={!!errors.rate}
+          className="order-first @lg:order-none"
+        >
           <FieldLabel htmlFor={id("rate")}>Rate (₹)</FieldLabel>
           <Input
             id={id("rate")}
@@ -447,8 +537,16 @@ function LineItemRow({
 
         <Field data-invalid={!!errors.gst}>
           <FieldLabel htmlFor={id("gst")}>GST %</FieldLabel>
-          <Select items={gstItems} value={item.gst} onValueChange={(v) => onChange({ gst: v ?? "" })}>
-            <SelectTrigger id={id("gst")} className="w-full" aria-invalid={!!errors.gst}>
+          <Select
+            items={gstItems}
+            value={item.gst}
+            onValueChange={(v) => onChange({ gst: v ?? "" })}
+          >
+            <SelectTrigger
+              id={id("gst")}
+              className="w-full"
+              aria-invalid={!!errors.gst}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -466,7 +564,9 @@ function LineItemRow({
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           Line total (incl. GST){" "}
-          <span className="font-medium text-foreground tabular-nums">{formatPaise(amount)}</span>
+          <span className="font-semibold text-foreground tabular-nums max-md:text-base">
+            {formatPaise(amount)}
+          </span>
         </p>
         <Button
           type="button"
@@ -481,5 +581,80 @@ function LineItemRow({
         </Button>
       </div>
     </fieldset>
+  )
+}
+
+function TotalsRow({
+  label,
+  value,
+  strong,
+}: {
+  label: string
+  value: string
+  strong?: boolean
+}) {
+  return (
+    <div
+      className={
+        "flex items-baseline justify-between gap-3 " +
+        (strong ? "text-base font-semibold" : "text-sm")
+      }
+    >
+      <dt className={strong ? "" : "text-muted-foreground"}>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
+  )
+}
+
+/** Phones only: where the total comes from. (Desktop has the live invoice preview.) */
+function TotalsSummary({
+  totals,
+  intraState,
+}: {
+  totals: ReturnType<typeof calculateInvoice>
+  intraState: boolean | null
+}) {
+  return (
+    <section
+      className="flex flex-col gap-3 md:hidden"
+      aria-label="Total and taxes"
+    >
+      <h2 className="font-heading text-base font-medium">Total &amp; taxes</h2>
+      <dl className="flex flex-col gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
+        <TotalsRow label="Subtotal" value={formatPaise(totals.subtotalPaise)} />
+        {totals.discountPaise > 0 && (
+          <TotalsRow
+            label="Discount"
+            value={`-${formatPaise(totals.discountPaise)}`}
+          />
+        )}
+        {intraState === false ? (
+          <TotalsRow label="IGST" value={formatPaise(totals.igstPaise)} />
+        ) : (
+          <>
+            <TotalsRow label="CGST" value={formatPaise(totals.cgstPaise)} />
+            <TotalsRow label="SGST" value={formatPaise(totals.sgstPaise)} />
+          </>
+        )}
+        {totals.roundOffPaise !== 0 && (
+          <TotalsRow
+            label="Round off"
+            value={formatPaise(totals.roundOffPaise)}
+          />
+        )}
+        <div className="border-t pt-2">
+          <TotalsRow
+            label="Total amount"
+            value={formatPaise(totals.totalPaise)}
+            strong
+          />
+        </div>
+      </dl>
+      {intraState === null && (
+        <p className="text-xs text-muted-foreground">
+          Pick a client to see the exact GST split.
+        </p>
+      )}
+    </section>
   )
 }

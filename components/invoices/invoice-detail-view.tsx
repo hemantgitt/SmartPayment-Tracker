@@ -8,6 +8,7 @@ import {
   CheckCircle2Icon,
   DownloadIcon,
   LinkIcon,
+  MoreHorizontalIcon,
   PencilIcon,
   SendIcon,
   Trash2Icon,
@@ -27,9 +28,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { formatINR } from "@/lib/format"
-import { deleteInvoice, getClient, getInvoice, updateInvoice } from "@/lib/mock-data"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { formatDate, formatINR } from "@/lib/format"
+import {
+  deleteInvoice,
+  getClient,
+  getInvoice,
+  MOCK_TODAY,
+  updateInvoice,
+} from "@/lib/mock-data"
 
 const NOT_FOUND = (
   <InvoiceNotFound
@@ -65,7 +80,9 @@ export function InvoiceDetailView({ id }: { id: string }) {
   function markPaid() {
     if (!invoice) return
     updateInvoice(invoice.id, { status: "paid" })
-    toast.success(`${invoice.id} marked as paid`, { description: formatINR(invoice.amount) })
+    toast.success(`${invoice.id} marked as paid`, {
+      description: formatINR(invoice.amount),
+    })
     refresh()
   }
 
@@ -87,10 +104,13 @@ export function InvoiceDetailView({ id }: { id: string }) {
 
   return (
     <>
-      <div className="flex flex-col gap-3 print:hidden sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 max-md:hidden sm:flex-row sm:items-center sm:justify-between print:hidden">
         <Link
           href="/dashboard/invoices"
-          className={buttonVariants({ variant: "ghost", className: "self-start" })}
+          className={buttonVariants({
+            variant: "ghost",
+            className: "self-start",
+          })}
         >
           <ArrowLeftIcon />
           All invoices
@@ -128,25 +148,94 @@ export function InvoiceDetailView({ id }: { id: string }) {
             <DownloadIcon />
             Download PDF
           </Button>
-          <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setConfirmingDelete(true)}>
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setConfirmingDelete(true)}
+          >
             <Trash2Icon />
             Delete
           </Button>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl">
+      <StatusBanner status={invoice.status} dueDate={invoice.dueDate} />
+
+      <div className="mx-auto w-full max-w-3xl max-md:pb-20">
         <InvoiceDocument {...toDocumentProps(invoice)} />
       </div>
+
+      {/* Phones: one clear primary action plus a menu, pinned above the nav. */}
+      <StickyActions className="flex items-center gap-2 md:hidden">
+        {!isPaid && (
+          <Button className="flex-1" onClick={canMarkPaid ? markPaid : send}>
+            {canMarkPaid ? <CheckCircle2Icon /> : <SendIcon />}
+            {canMarkPaid ? "Mark as paid" : "Send invoice"}
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          className={isPaid ? "flex-1" : ""}
+          onClick={() => window.print()}
+        >
+          <DownloadIcon />
+          {isPaid ? (
+            "Download PDF"
+          ) : (
+            <span className="sr-only">Download PDF</span>
+          )}
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="outline" size="icon" />}
+          >
+            <MoreHorizontalIcon />
+            <span className="sr-only">More actions</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-48">
+            {!isPaid && !isDraft && (
+              <DropdownMenuItem onClick={send}>
+                <SendIcon />
+                Resend
+              </DropdownMenuItem>
+            )}
+            {!isPaid && (
+              <DropdownMenuItem
+                render={
+                  <Link href={`/dashboard/invoices/${invoice.id}/edit`} />
+                }
+              >
+                <PencilIcon />
+                Edit
+              </DropdownMenuItem>
+            )}
+            {!isDraft && (
+              <DropdownMenuItem onClick={copyLink}>
+                <LinkIcon />
+                Copy client link
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <Trash2Icon />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </StickyActions>
 
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {invoice.id}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the {formatINR(invoice.amount)} invoice for{" "}
-              {client?.name ?? "this client"}
-              {!isDraft && " and its client link will stop working"}. This can&apos;t be undone.
+              This permanently removes the {formatINR(invoice.amount)} invoice
+              for {client?.name ?? "this client"}
+              {!isDraft && " and its client link will stop working"}. This
+              can&apos;t be undone.
               {isPaid && " It is already marked as paid."}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -159,5 +248,58 @@ export function InvoiceDetailView({ id }: { id: string }) {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  )
+}
+
+const dayDiff = (fromISO: string, toISO: string) =>
+  Math.round(
+    (new Date(toISO + "T00:00:00").getTime() -
+      new Date(fromISO + "T00:00:00").getTime()) /
+      86400000
+  )
+
+/** "Payment pending · Due in 15 days" style status strip (phones). */
+function StatusBanner({
+  status,
+  dueDate,
+}: {
+  status: string
+  dueDate: string
+}) {
+  const days = dayDiff(MOCK_TODAY, dueDate)
+  const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+  const tone = {
+    draft: {
+      c: "bg-muted text-foreground",
+      title: "Draft",
+      sub: "Not sent to the client yet",
+    },
+    paid: {
+      c: "bg-success/10 text-success",
+      title: "Paid",
+      sub: "Payment received",
+    },
+    overdue: {
+      c: "bg-destructive/10 text-destructive",
+      title: "Payment overdue",
+      sub: `${plural(Math.max(1, -days))} late · was due ${formatDate(dueDate)}`,
+    },
+    sent: {
+      c: "bg-warning/10 text-warning",
+      title: "Payment pending",
+      sub:
+        days >= 0
+          ? `Due in ${plural(days)} · ${formatDate(dueDate)}`
+          : `Due ${formatDate(dueDate)}`,
+    },
+  }[status] ?? { c: "bg-muted", title: status, sub: "" }
+
+  return (
+    <div
+      className={`flex flex-col gap-0.5 rounded-2xl px-4 py-3 md:hidden print:hidden ${tone.c}`}
+    >
+      <p className="font-semibold">{tone.title}</p>
+      <p className="text-sm opacity-80">{tone.sub}</p>
+    </div>
   )
 }
