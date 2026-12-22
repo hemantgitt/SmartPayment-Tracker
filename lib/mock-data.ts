@@ -1,6 +1,6 @@
 // All mock data for the Smart Invoice tracker lives here (UI only, no backend yet).
 
-export type InvoiceStatus = "paid" | "pending" | "overdue"
+export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue"
 
 export type Client = {
   id: string
@@ -24,13 +24,32 @@ export const INDIAN_STATES = [
   { code: "19", name: "West Bengal" },
 ]
 
+export type InvoiceLineItem = {
+  description: string
+  quantity: number
+  ratePaise: number
+  discountPercent: number
+  gstPercent: number
+}
+
 export type Invoice = {
   id: string
   clientId: string
   issueDate: string // ISO yyyy-mm-dd
   dueDate: string
-  amount: number // INR
+  amount: number // INR, whole rupees (the payable total)
   status: InvoiceStatus
+  // Only present on invoices created through the new-invoice form.
+  lineItems?: InvoiceLineItem[]
+  notes?: string
+}
+
+// The business issuing the invoices. Its state decides CGST + SGST vs IGST.
+export const business = {
+  name: "Hemant Jha Consulting",
+  email: "hemant@example.com",
+  gstin: "29AAAPJ1234A1Z5",
+  state: "Karnataka",
 }
 
 export const currentUser = {
@@ -51,28 +70,44 @@ export const clients: Client[] = [
 ]
 
 export const invoices: Invoice[] = [
-  { id: "INV-1001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", amount: 185000, status: "paid" },
-  { id: "INV-1002", clientId: "c2", issueDate: "2026-07-12", dueDate: "2026-07-27", amount: 92000, status: "paid" },
-  { id: "INV-1003", clientId: "c3", issueDate: "2026-07-22", dueDate: "2026-08-06", amount: 140000, status: "paid" },
-  { id: "INV-1004", clientId: "c4", issueDate: "2026-08-03", dueDate: "2026-08-18", amount: 210000, status: "paid" },
-  { id: "INV-1005", clientId: "c1", issueDate: "2026-08-14", dueDate: "2026-08-29", amount: 125000, status: "paid" },
-  { id: "INV-1006", clientId: "c5", issueDate: "2026-08-25", dueDate: "2026-09-09", amount: 64000, status: "paid" },
-  { id: "INV-1007", clientId: "c2", issueDate: "2026-09-02", dueDate: "2026-09-17", amount: 178000, status: "paid" },
-  { id: "INV-1008", clientId: "c6", issueDate: "2026-09-15", dueDate: "2026-09-30", amount: 96500, status: "paid" },
-  { id: "INV-1009", clientId: "c3", issueDate: "2026-09-28", dueDate: "2026-10-13", amount: 152000, status: "paid" },
-  { id: "INV-1010", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", amount: 230000, status: "paid" },
-  { id: "INV-1011", clientId: "c7", issueDate: "2026-10-13", dueDate: "2026-10-28", amount: 84000, status: "overdue" },
-  { id: "INV-1012", clientId: "c4", issueDate: "2026-10-24", dueDate: "2026-11-08", amount: 118000, status: "paid" },
-  { id: "INV-1013", clientId: "c5", issueDate: "2026-11-02", dueDate: "2026-11-17", amount: 72000, status: "overdue" },
-  { id: "INV-1014", clientId: "c2", issueDate: "2026-11-11", dueDate: "2026-11-26", amount: 205000, status: "paid" },
-  { id: "INV-1015", clientId: "c8", issueDate: "2026-11-20", dueDate: "2026-12-05", amount: 56000, status: "overdue" },
-  { id: "INV-1016", clientId: "c6", issueDate: "2026-11-27", dueDate: "2026-12-12", amount: 134000, status: "paid" },
-  { id: "INV-1017", clientId: "c3", issueDate: "2026-12-03", dueDate: "2026-12-18", amount: 98000, status: "paid" },
-  { id: "INV-1018", clientId: "c1", issueDate: "2026-12-08", dueDate: "2027-01-07", amount: 260000, status: "pending" },
-  { id: "INV-1019", clientId: "c4", issueDate: "2026-12-15", dueDate: "2026-12-30", amount: 145000, status: "pending" },
-  { id: "INV-1020", clientId: "c7", issueDate: "2026-12-19", dueDate: "2027-01-18", amount: 88000, status: "pending" },
-  { id: "INV-1021", clientId: "c2", issueDate: "2026-12-21", dueDate: "2027-01-05", amount: 175000, status: "pending" },
+  { id: "INV-2026-0001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", amount: 185000, status: "paid" },
+  { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-07-12", dueDate: "2026-07-27", amount: 92000, status: "paid" },
+  { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-07-22", dueDate: "2026-08-06", amount: 140000, status: "paid" },
+  { id: "INV-2026-0004", clientId: "c4", issueDate: "2026-08-03", dueDate: "2026-08-18", amount: 210000, status: "paid" },
+  { id: "INV-2026-0005", clientId: "c1", issueDate: "2026-08-14", dueDate: "2026-08-29", amount: 125000, status: "paid" },
+  { id: "INV-2026-0006", clientId: "c5", issueDate: "2026-08-25", dueDate: "2026-09-09", amount: 64000, status: "paid" },
+  { id: "INV-2026-0007", clientId: "c2", issueDate: "2026-09-02", dueDate: "2026-09-17", amount: 178000, status: "paid" },
+  { id: "INV-2026-0008", clientId: "c6", issueDate: "2026-09-15", dueDate: "2026-09-30", amount: 96500, status: "paid" },
+  { id: "INV-2026-0009", clientId: "c3", issueDate: "2026-09-28", dueDate: "2026-10-13", amount: 152000, status: "paid" },
+  { id: "INV-2026-0010", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", amount: 230000, status: "paid" },
+  { id: "INV-2026-0011", clientId: "c7", issueDate: "2026-10-13", dueDate: "2026-10-28", amount: 84000, status: "overdue" },
+  { id: "INV-2026-0012", clientId: "c4", issueDate: "2026-10-24", dueDate: "2026-11-08", amount: 118000, status: "paid" },
+  { id: "INV-2026-0013", clientId: "c5", issueDate: "2026-11-02", dueDate: "2026-11-17", amount: 72000, status: "overdue" },
+  { id: "INV-2026-0014", clientId: "c2", issueDate: "2026-11-11", dueDate: "2026-11-26", amount: 205000, status: "paid" },
+  { id: "INV-2026-0015", clientId: "c8", issueDate: "2026-11-20", dueDate: "2026-12-05", amount: 56000, status: "overdue" },
+  { id: "INV-2026-0016", clientId: "c6", issueDate: "2026-11-27", dueDate: "2026-12-12", amount: 134000, status: "paid" },
+  { id: "INV-2026-0017", clientId: "c3", issueDate: "2026-12-03", dueDate: "2026-12-18", amount: 98000, status: "paid" },
+  { id: "INV-2026-0018", clientId: "c1", issueDate: "2026-12-08", dueDate: "2027-01-07", amount: 260000, status: "sent" },
+  { id: "INV-2026-0019", clientId: "c4", issueDate: "2026-12-15", dueDate: "2026-12-30", amount: 145000, status: "sent" },
+  { id: "INV-2026-0020", clientId: "c7", issueDate: "2026-12-19", dueDate: "2027-01-18", amount: 88000, status: "sent" },
+  { id: "INV-2026-0021", clientId: "c2", issueDate: "2026-12-21", dueDate: "2027-01-05", amount: 175000, status: "sent" },
+  { id: "INV-2026-0022", clientId: "c5", issueDate: "2026-12-22", dueDate: "2027-01-06", amount: 48000, status: "draft" },
+  { id: "INV-2026-0023", clientId: "c8", issueDate: "2026-12-22", dueDate: "2027-01-21", amount: 112000, status: "draft" },
 ]
+
+/** Next free number in the INV-<year>-<4 digits> sequence. */
+export function getNextInvoiceNumber(year = new Date().getFullYear()) {
+  const prefix = `INV-${year}-`
+  const last = invoices
+    .filter((i) => i.id.startsWith(prefix))
+    .reduce((max, i) => Math.max(max, Number(i.id.slice(prefix.length)) || 0), 0)
+  return `${prefix}${String(last + 1).padStart(4, "0")}`
+}
+
+/** Adds an invoice to the in-memory mock data (lives until a full page reload). */
+export function addInvoice(invoice: Invoice) {
+  invoices.push(invoice)
+}
 
 // ---- Derived values (computed from the data above so everything stays consistent) ----
 
@@ -80,10 +115,10 @@ export function getClientName(id: string) {
   return clients.find((c) => c.id === id)?.name ?? "Unknown client"
 }
 
-/** Unpaid amount (pending + overdue) owed by a client. */
+/** Unpaid amount (sent + overdue) owed by a client. */
 export function getClientPending(clientId: string) {
   return invoices
-    .filter((i) => i.clientId === clientId && i.status !== "paid")
+    .filter((i) => i.clientId === clientId && (i.status === "sent" || i.status === "overdue"))
     .reduce((t, i) => t + i.amount, 0)
 }
 
@@ -92,7 +127,7 @@ const byStatus = (s: InvoiceStatus) => invoices.filter((i) => i.status === s)
 
 export const dashboardStats = {
   revenue: { amount: sum(byStatus("paid")), count: byStatus("paid").length },
-  pending: { amount: sum(byStatus("pending")), count: byStatus("pending").length },
+  pending: { amount: sum(byStatus("sent")), count: byStatus("sent").length },
   overdue: { amount: sum(byStatus("overdue")), count: byStatus("overdue").length },
   clients: {
     total: clients.length,
@@ -106,7 +141,10 @@ const MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"
 const MONTH_LABELS = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 export const monthlyData = MONTHS.map((m, i) => {
-  const inMonth = invoices.filter((inv) => inv.issueDate.startsWith(m))
+  // Drafts haven't been sent yet, so they don't count as invoiced.
+  const inMonth = invoices.filter(
+    (inv) => inv.status !== "draft" && inv.issueDate.startsWith(m)
+  )
   return {
     month: MONTH_LABELS[i],
     invoiced: sum(inMonth),
@@ -115,5 +153,6 @@ export const monthlyData = MONTHS.map((m, i) => {
 })
 
 export const recentInvoices = [...invoices]
+  .filter((i) => i.status !== "draft")
   .sort((a, b) => b.issueDate.localeCompare(a.issueDate))
   .slice(0, 8)

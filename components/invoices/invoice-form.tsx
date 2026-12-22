@@ -1,0 +1,431 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { PlusIcon, Trash2Icon } from "lucide-react"
+import { toast } from "sonner"
+
+import { DatePicker } from "@/components/invoices/date-picker"
+import { toISODate } from "@/components/invoices/date-range-filter"
+import { formatPaise, InvoicePreview } from "@/components/invoices/invoice-preview"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { calculateInvoice, GST_RATES, paiseToRupees } from "@/lib/invoice-calc"
+import {
+  hasErrors,
+  NOTES_MAX,
+  toLineItemInput,
+  validateInvoice,
+  type InvoiceFormValues,
+  type LineItemErrors,
+  type LineItemFormValues,
+} from "@/lib/invoice-validation"
+import {
+  addInvoice,
+  business,
+  clients,
+  getNextInvoiceNumber,
+  type InvoiceStatus,
+} from "@/lib/mock-data"
+
+const clientItems = clients.map((c) => ({ value: c.id, label: c.name }))
+const gstItems = GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))
+
+const DEFAULT_TERMS_DAYS = 15
+
+let keyCounter = 0
+const newItem = (): LineItemFormValues => ({
+  key: `item-${++keyCounter}`,
+  description: "",
+  quantity: "1",
+  rate: "",
+  discount: "0",
+  gst: "18",
+})
+
+function addDays(iso: string, days: number) {
+  const [y, m, d] = iso.split("-").map(Number)
+  return toISODate(new Date(y, m - 1, d + days))
+}
+
+export function InvoiceForm() {
+  const router = useRouter()
+
+  // Fixed for the lifetime of the page so it can't change while editing.
+  const [invoiceNumber] = React.useState(() => getNextInvoiceNumber())
+  const [values, setValues] = React.useState<InvoiceFormValues>(() => {
+    const today = toISODate(new Date())
+    return {
+      clientId: "",
+      issueDate: today,
+      dueDate: addDays(today, DEFAULT_TERMS_DAYS),
+      items: [newItem()],
+      notes: "",
+    }
+  })
+  // Once the user picks a due date themselves, stop auto-moving it with the issue date.
+  const [dueEdited, setDueEdited] = React.useState(false)
+  const [submitted, setSubmitted] = React.useState(false)
+
+  const client = clients.find((c) => c.id === values.clientId)
+  const intraState = client ? client.state === business.state : null
+
+  const totals = React.useMemo(
+    () => calculateInvoice(values.items.map(toLineItemInput), intraState === true),
+    [values.items, intraState]
+  )
+
+  const errors = validateInvoice(values)
+  const showErrors = submitted
+
+  const patch = (p: Partial<InvoiceFormValues>) => setValues((v) => ({ ...v, ...p }))
+  const patchItem = (key: string, p: Partial<LineItemFormValues>) =>
+    setValues((v) => ({
+      ...v,
+      items: v.items.map((it) => (it.key === key ? { ...it, ...p } : it)),
+    }))
+
+  function save(status: Extract<InvoiceStatus, "draft" | "sent">) {
+    setSubmitted(true)
+    if (hasErrors(errors)) {
+      toast.error("Fix the highlighted fields to continue.")
+      return
+    }
+    addInvoice({
+      id: invoiceNumber,
+      clientId: values.clientId,
+      issueDate: values.issueDate,
+      dueDate: values.dueDate,
+      amount: paiseToRupees(totals.totalPaise),
+      status,
+      lineItems: values.items.map((it) => ({
+        description: it.description.trim(),
+        ...toLineItemInput(it),
+      })),
+      notes: values.notes.trim() || undefined,
+    })
+    toast.success(
+      status === "draft" ? `${invoiceNumber} saved as draft` : `${invoiceNumber} sent`,
+      {
+        description:
+          status === "sent" && client
+            ? `${formatPaise(totals.totalPaise)} to ${client.name}`
+            : undefined,
+      }
+    )
+    router.push("/dashboard/invoices")
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        save("sent")
+      }}
+      className="grid items-start gap-6 lg:grid-cols-2"
+    >
+      <div className="flex min-w-0 flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Invoice details</CardTitle>
+            <CardDescription>Who you&apos;re billing and when it&apos;s due.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="invoice-number">Invoice number</FieldLabel>
+                <Input id="invoice-number" value={invoiceNumber} readOnly className="font-mono" />
+              </Field>
+
+              <Field data-invalid={showErrors && !!errors.clientId}>
+                <FieldLabel htmlFor="client">Client</FieldLabel>
+                <Select
+                  items={clientItems}
+                  value={values.clientId || null}
+                  onValueChange={(v) => patch({ clientId: v ?? "" })}
+                >
+                  <SelectTrigger
+                    id="client"
+                    className="w-full"
+                    aria-invalid={showErrors && !!errors.clientId}
+                  >
+                    <SelectValue placeholder="Select a client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {showErrors && <FieldError>{errors.clientId}</FieldError>}
+                {client && (
+                  <p className="text-xs text-muted-foreground">
+                    {client.state} ·{" "}
+                    {intraState
+                      ? "same state as you, so CGST + SGST applies."
+                      : `different state from ${business.state}, so IGST applies.`}
+                  </p>
+                )}
+              </Field>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field data-invalid={showErrors && !!errors.issueDate}>
+                  <FieldLabel htmlFor="issue-date">Issue date</FieldLabel>
+                  <DatePicker
+                    id="issue-date"
+                    value={values.issueDate}
+                    invalid={showErrors && !!errors.issueDate}
+                    onChange={(iso) =>
+                      patch({
+                        issueDate: iso,
+                        ...(dueEdited ? {} : { dueDate: addDays(iso, DEFAULT_TERMS_DAYS) }),
+                      })
+                    }
+                  />
+                  {showErrors && <FieldError>{errors.issueDate}</FieldError>}
+                </Field>
+                <Field data-invalid={showErrors && !!errors.dueDate}>
+                  <FieldLabel htmlFor="due-date">Due date</FieldLabel>
+                  <DatePicker
+                    id="due-date"
+                    value={values.dueDate}
+                    min={values.issueDate || undefined}
+                    invalid={showErrors && !!errors.dueDate}
+                    onChange={(iso) => {
+                      setDueEdited(true)
+                      patch({ dueDate: iso })
+                    }}
+                  />
+                  {showErrors && <FieldError>{errors.dueDate}</FieldError>}
+                </Field>
+              </div>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Line items</CardTitle>
+            <CardDescription>Rates are in ₹ and exclude GST.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {values.items.map((item, i) => (
+              <LineItemRow
+                key={item.key}
+                index={i}
+                item={item}
+                errors={showErrors ? errors.lineItems[i] : undefined}
+                amount={totals.lines[i]?.totalPaise ?? 0}
+                canRemove={values.items.length > 1}
+                onChange={(p) => patchItem(item.key, p)}
+                onRemove={() =>
+                  patch({ items: values.items.filter((it) => it.key !== item.key) })
+                }
+              />
+            ))}
+            {showErrors && errors.items && (
+              <p role="alert" className="text-sm text-destructive">
+                {errors.items}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              onClick={() => patch({ items: [...values.items, newItem()] })}
+            >
+              <PlusIcon />
+              Add line item
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Notes</CardTitle>
+            <CardDescription>Optional. Shown at the bottom of the invoice.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Field data-invalid={showErrors && !!errors.notes}>
+              <FieldLabel htmlFor="notes" className="sr-only">
+                Notes
+              </FieldLabel>
+              <Textarea
+                id="notes"
+                value={values.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
+                aria-invalid={showErrors && !!errors.notes}
+                rows={3}
+                placeholder="Bank details, payment terms, thank-you note…"
+              />
+              <div className="flex justify-between gap-2">
+                <FieldError>{showErrors ? errors.notes : undefined}</FieldError>
+                <span
+                  className={
+                    "ml-auto text-xs tabular-nums " +
+                    (values.notes.length > NOTES_MAX ? "text-destructive" : "text-muted-foreground")
+                  }
+                >
+                  {values.notes.length}/{NOTES_MAX}
+                </span>
+              </div>
+            </Field>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Link href="/dashboard/invoices" className={buttonVariants({ variant: "ghost" })}>
+            Cancel
+          </Link>
+          <Button type="button" variant="outline" onClick={() => save("draft")}>
+            Save draft
+          </Button>
+          <Button type="submit">Save &amp; send</Button>
+        </div>
+      </div>
+
+      {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
+      <div className="min-w-0 lg:sticky lg:top-4">
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">Preview</h2>
+        <InvoicePreview
+          invoiceNumber={invoiceNumber}
+          client={client}
+          issueDate={values.issueDate}
+          dueDate={values.dueDate}
+          items={values.items}
+          totals={totals}
+          intraState={intraState}
+          notes={values.notes}
+        />
+      </div>
+    </form>
+  )
+}
+
+function LineItemRow({
+  index,
+  item,
+  errors = {},
+  amount,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  index: number
+  item: LineItemFormValues
+  errors?: LineItemErrors
+  amount: number
+  canRemove: boolean
+  onChange: (p: Partial<LineItemFormValues>) => void
+  onRemove: () => void
+}) {
+  const id = (f: string) => `${item.key}-${f}`
+  const n = index + 1
+
+  return (
+    <fieldset className="@container flex flex-col gap-3 rounded-lg border p-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">Item {n}</legend>
+
+      <Field data-invalid={!!errors.description}>
+        <FieldLabel htmlFor={id("desc")}>Description</FieldLabel>
+        <Input
+          id={id("desc")}
+          value={item.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          aria-invalid={!!errors.description}
+          placeholder="Website design — homepage"
+          autoComplete="off"
+        />
+        <FieldError>{errors.description}</FieldError>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
+        <Field data-invalid={!!errors.quantity}>
+          <FieldLabel htmlFor={id("qty")}>Quantity</FieldLabel>
+          <Input
+            id={id("qty")}
+            inputMode="decimal"
+            value={item.quantity}
+            onChange={(e) => onChange({ quantity: e.target.value })}
+            aria-invalid={!!errors.quantity}
+          />
+          <FieldError>{errors.quantity}</FieldError>
+        </Field>
+
+        <Field data-invalid={!!errors.rate}>
+          <FieldLabel htmlFor={id("rate")}>Rate (₹)</FieldLabel>
+          <Input
+            id={id("rate")}
+            inputMode="decimal"
+            value={item.rate}
+            onChange={(e) => onChange({ rate: e.target.value })}
+            aria-invalid={!!errors.rate}
+            placeholder="0.00"
+          />
+          <FieldError>{errors.rate}</FieldError>
+        </Field>
+
+        <Field data-invalid={!!errors.discount}>
+          <FieldLabel htmlFor={id("disc")}>Discount %</FieldLabel>
+          <Input
+            id={id("disc")}
+            inputMode="decimal"
+            value={item.discount}
+            onChange={(e) => onChange({ discount: e.target.value })}
+            aria-invalid={!!errors.discount}
+          />
+          <FieldError>{errors.discount}</FieldError>
+        </Field>
+
+        <Field data-invalid={!!errors.gst}>
+          <FieldLabel htmlFor={id("gst")}>GST %</FieldLabel>
+          <Select items={gstItems} value={item.gst} onValueChange={(v) => onChange({ gst: v ?? "" })}>
+            <SelectTrigger id={id("gst")} className="w-full" aria-invalid={!!errors.gst}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {gstItems.map((g) => (
+                <SelectItem key={g.value} value={g.value}>
+                  {g.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldError>{errors.gst}</FieldError>
+        </Field>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          Line total (incl. GST){" "}
+          <span className="font-medium text-foreground tabular-nums">{formatPaise(amount)}</span>
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onRemove}
+          disabled={!canRemove}
+          aria-label={`Remove item ${n}`}
+        >
+          <Trash2Icon />
+          Remove
+        </Button>
+      </div>
+    </fieldset>
+  )
+}

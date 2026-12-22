@@ -29,7 +29,7 @@ import { currentUser } from "@/lib/mock-data"
 // Only the dashboard exists so far; other screens are added one at a time.
 const navMain = [
   { title: "Dashboard", url: "/", icon: <LayoutDashboardIcon /> },
-  { title: "Invoices", url: "#", icon: <FileTextIcon /> },
+  { title: "Invoices", url: "/dashboard/invoices", icon: <FileTextIcon /> },
   { title: "Clients", url: "/dashboard/clients", icon: <UsersIcon /> },
 ]
 
