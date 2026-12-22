@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import * as React from "react"
 import {
   CircleHelpIcon,
@@ -27,9 +28,9 @@ import { currentUser } from "@/lib/mock-data"
 
 // Only the dashboard exists so far; other screens are added one at a time.
 const navMain = [
-  { title: "Dashboard", url: "/", icon: <LayoutDashboardIcon />, isActive: true },
+  { title: "Dashboard", url: "/", icon: <LayoutDashboardIcon /> },
   { title: "Invoices", url: "#", icon: <FileTextIcon /> },
-  { title: "Clients", url: "#", icon: <UsersIcon /> },
+  { title: "Clients", url: "/dashboard/clients", icon: <UsersIcon /> },
 ]
 
 const navSecondary = [
@@ -38,6 +39,7 @@ const navSecondary = [
 ]
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const pathname = usePathname()
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -54,7 +56,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
+        <NavMain
+          items={navMain.map((i) => ({ ...i, isActive: i.url === pathname }))}
+        />
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
