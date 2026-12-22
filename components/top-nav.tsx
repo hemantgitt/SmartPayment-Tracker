@@ -8,10 +8,10 @@ import { BellIcon, LayoutDashboardIcon, Settings2Icon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { LogoMark } from "@/components/logo"
-import { initialsOf, ProfileDialog } from "@/components/profile-dialog"
+import { ProfileDialog } from "@/components/profile-dialog"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { currentUser, getDashboardStats } from "@/lib/mock-data"
-import { cn } from "@/lib/utils"
+import { cn, initialsOf } from "@/lib/utils"
 
 const links = [
   { title: "Dashboard", href: "/", match: (p: string) => p === "/" },

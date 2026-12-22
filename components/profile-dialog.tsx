@@ -23,15 +23,9 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { currentUser, updateCurrentUser } from "@/lib/mock-data"
+import { initialsOf } from "@/lib/utils"
 
 const MAX_PHOTO = 2 * 1024 * 1024
-export const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join("")
 
 /** Profile editor: name, phone and photo. Email is shown but can't be changed. */
 export function ProfileDialog({
