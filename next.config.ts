@@ -1,6 +1,7 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  devIndicators: false, // hide the Next.js "N" badge in dev
   async headers() {
     return [
       {

@@ -111,41 +111,23 @@ export const currentUser = {
   avatar: "",
 }
 
+// Small demo data set: just enough to design with (every status, a few months, one unregistered client).
 export const clients: Client[] = [
   { id: "c1", name: "Reliance Retail", email: "accounts@reliance-retail.example", phone: "9820012345", gstin: "27AABCR1234M1Z5", state: "Maharashtra" },
   { id: "c2", name: "Tata Digital", email: "billing@tatadigital.example", phone: "9833098765", gstin: "27AAACT5678P1Z3", state: "Maharashtra" },
   { id: "c3", name: "Infosys BPM", email: "ap@infosysbpm.example", phone: "9845011223", gstin: "29AABCI9012D1Z7", state: "Karnataka" },
-  { id: "c4", name: "Zomato Labs", email: "finance@zomatolabs.example", phone: "9810044556", gstin: "06AAFCZ3456E1Z2", state: "Haryana" },
-  { id: "c5", name: "Flipkart Seller Hub", email: "payables@flipkart.example", phone: "9886077889", gstin: "29AAACF7890G1Z9", state: "Karnataka" },
-  { id: "c6", name: "Paytm Services", email: "invoices@paytm.example", phone: "9971022334", gstin: "09AABCP2345H1Z1", state: "Uttar Pradesh" },
-  { id: "c7", name: "Mahindra Logistics", email: "ap@mahindralogistics.example", phone: "9892055667", gstin: "", state: "Maharashtra" },
-  { id: "c8", name: "Nykaa Fashion", email: "vendors@nykaa.example", phone: "9811088990", gstin: "07AAACN4321K1Z8", state: "Delhi" },
+  { id: "c4", name: "Zomato Labs", email: "finance@zomatolabs.example", phone: "9810044556", gstin: "", state: "Haryana" },
 ]
 
 const seedInvoices: Omit<Invoice, "publicId">[] = [
   { id: "INV-2026-0001", clientId: "c1", issueDate: "2026-07-05", dueDate: "2026-07-20", amount: 185000, status: "paid" },
-  { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-07-12", dueDate: "2026-07-27", amount: 92000, status: "paid" },
-  { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-07-22", dueDate: "2026-08-06", amount: 140000, status: "paid" },
-  { id: "INV-2026-0004", clientId: "c4", issueDate: "2026-08-03", dueDate: "2026-08-18", amount: 210000, status: "paid" },
-  { id: "INV-2026-0005", clientId: "c1", issueDate: "2026-08-14", dueDate: "2026-08-29", amount: 125000, status: "paid" },
-  { id: "INV-2026-0006", clientId: "c5", issueDate: "2026-08-25", dueDate: "2026-09-09", amount: 64000, status: "paid" },
-  { id: "INV-2026-0007", clientId: "c2", issueDate: "2026-09-02", dueDate: "2026-09-17", amount: 178000, status: "paid" },
-  { id: "INV-2026-0008", clientId: "c6", issueDate: "2026-09-15", dueDate: "2026-09-30", amount: 96500, status: "paid" },
-  { id: "INV-2026-0009", clientId: "c3", issueDate: "2026-09-28", dueDate: "2026-10-13", amount: 152000, status: "paid" },
-  { id: "INV-2026-0010", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", amount: 230000, status: "paid" },
-  { id: "INV-2026-0011", clientId: "c7", issueDate: "2026-10-13", dueDate: "2026-10-28", amount: 84000, status: "overdue" },
-  { id: "INV-2026-0012", clientId: "c4", issueDate: "2026-10-24", dueDate: "2026-11-08", amount: 118000, status: "paid" },
-  { id: "INV-2026-0013", clientId: "c5", issueDate: "2026-11-02", dueDate: "2026-11-17", amount: 72000, status: "overdue" },
-  { id: "INV-2026-0014", clientId: "c2", issueDate: "2026-11-11", dueDate: "2026-11-26", amount: 205000, status: "paid" },
-  { id: "INV-2026-0015", clientId: "c8", issueDate: "2026-11-20", dueDate: "2026-12-05", amount: 56000, status: "overdue" },
-  { id: "INV-2026-0016", clientId: "c6", issueDate: "2026-11-27", dueDate: "2026-12-12", amount: 134000, status: "paid" },
-  { id: "INV-2026-0017", clientId: "c3", issueDate: "2026-12-03", dueDate: "2026-12-18", amount: 98000, status: "paid" },
-  { id: "INV-2026-0018", clientId: "c1", issueDate: "2026-12-08", dueDate: "2027-01-07", amount: 260000, status: "sent" },
-  { id: "INV-2026-0019", clientId: "c4", issueDate: "2026-12-15", dueDate: "2026-12-30", amount: 145000, status: "sent" },
-  { id: "INV-2026-0020", clientId: "c7", issueDate: "2026-12-19", dueDate: "2027-01-18", amount: 88000, status: "sent" },
-  { id: "INV-2026-0021", clientId: "c2", issueDate: "2026-12-21", dueDate: "2027-01-05", amount: 175000, status: "sent" },
-  { id: "INV-2026-0022", clientId: "c5", issueDate: "2026-12-22", dueDate: "2027-01-06", amount: 48000, status: "draft" },
-  { id: "INV-2026-0023", clientId: "c8", issueDate: "2026-12-22", dueDate: "2027-01-21", amount: 112000, status: "draft" },
+  { id: "INV-2026-0002", clientId: "c2", issueDate: "2026-08-12", dueDate: "2026-08-27", amount: 92000, status: "paid" },
+  { id: "INV-2026-0003", clientId: "c3", issueDate: "2026-09-22", dueDate: "2026-10-07", amount: 140000, status: "paid" },
+  { id: "INV-2026-0004", clientId: "c1", issueDate: "2026-10-04", dueDate: "2026-10-19", amount: 230000, status: "paid" },
+  { id: "INV-2026-0005", clientId: "c4", issueDate: "2026-11-02", dueDate: "2026-11-17", amount: 72000, status: "overdue" },
+  { id: "INV-2026-0006", clientId: "c2", issueDate: "2026-12-08", dueDate: "2027-01-07", amount: 260000, status: "sent" },
+  { id: "INV-2026-0007", clientId: "c3", issueDate: "2026-12-15", dueDate: "2027-01-14", amount: 145000, status: "sent" },
+  { id: "INV-2026-0008", clientId: "c4", issueDate: "2026-12-22", dueDate: "2027-01-21", amount: 48000, status: "draft" },
 ]
 
 /** Stable per-invoice id for the seed data, so public links survive reloads. */
