@@ -42,7 +42,8 @@ import { LogoMark } from "@/components/logo"
 import { ProfileDialog } from "@/components/profile-dialog"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { clients, currentUser, getClientName, invoices } from "@/lib/mock-data"
+import { clients, getClientName, invoices } from "@/lib/mock-data"
+import { useUser } from "@/components/user-provider"
 import { cn, initialsOf } from "@/lib/utils"
 
 /** Shared page width + side padding: header, page title and cards all use this. */
@@ -146,6 +147,7 @@ export function SearchPalette({
 export function TopNav() {
   const pathname = usePathname()
   const router = useRouter()
+  const user = useUser()
   const [profileOpen, setProfileOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [mac, setMac] = React.useState(false)
@@ -227,9 +229,9 @@ export function TopNav() {
               className="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <Avatar className="size-9">
-                <AvatarImage src={currentUser.avatar} alt={currentUser.name} />
+                <AvatarImage src={user.image} alt={user.name} />
                 <AvatarFallback className="bg-primary text-primary-foreground">
-                  {initialsOf(currentUser.name)}
+                  {initialsOf(user.name)}
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
@@ -237,10 +239,10 @@ export function TopNav() {
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex flex-col">
                   <span className="text-sm font-medium text-foreground">
-                    {currentUser.name}
+                    {user.name}
                   </span>
                   <span className="text-xs font-normal text-muted-foreground">
-                    {currentUser.email}
+                    {user.email}
                   </span>
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
