@@ -8,13 +8,12 @@ import { canMarkPaid } from "@/components/invoices/invoice-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  ResponsiveSheet,
+  ResponsiveSheetDescription,
+  ResponsiveSheetFooter,
+  ResponsiveSheetHeader,
+  ResponsiveSheetTitle,
+} from "@/components/responsive-sheet"
 import { formatDate, formatINR } from "@/lib/format"
 import { clients, type Invoice } from "@/lib/mock-data"
 
@@ -39,14 +38,13 @@ export function InvoiceViewSheet({
   const client = invoice && clients.find((c) => c.id === invoice.clientId)
 
   return (
-    <Sheet open={!!invoice} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-md">
+    <ResponsiveSheet open={!!invoice} onOpenChange={(o) => !o && onClose()}>
         {invoice && (
           <>
-            <SheetHeader>
-              <SheetTitle>{invoice.id}</SheetTitle>
-              <SheetDescription>Invoice summary</SheetDescription>
-            </SheetHeader>
+            <ResponsiveSheetHeader>
+              <ResponsiveSheetTitle>{invoice.id}</ResponsiveSheetTitle>
+              <ResponsiveSheetDescription>Invoice summary</ResponsiveSheetDescription>
+            </ResponsiveSheetHeader>
             <div className="flex flex-col gap-4 px-4">
               <div className="flex items-end justify-between">
                 <span className="text-3xl font-semibold tabular-nums">
@@ -65,7 +63,7 @@ export function InvoiceViewSheet({
                 <Row label="Due date">{formatDate(invoice.dueDate)}</Row>
               </dl>
             </div>
-            <SheetFooter>
+            <ResponsiveSheetFooter>
               {canMarkPaid(invoice) && (
                 <Button onClick={() => onMarkPaid(invoice)}>
                   <CheckCircle2Icon />
@@ -82,10 +80,9 @@ export function InvoiceViewSheet({
               <Button variant="ghost" onClick={onClose}>
                 Close
               </Button>
-            </SheetFooter>
+            </ResponsiveSheetFooter>
           </>
         )}
-      </SheetContent>
-    </Sheet>
+    </ResponsiveSheet>
   )
 }

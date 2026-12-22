@@ -18,7 +18,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import { formatINR, formatINRCompact } from "@/lib/format"
-import { monthlyData } from "@/lib/mock-data"
+import { getMonthlyData } from "@/lib/mock-data"
 
 const chartConfig = {
   invoiced: { label: "Invoiced", color: "var(--chart-2)" },
@@ -26,6 +26,7 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function MonthlyChart() {
+  const monthlyData = getMonthlyData()
   return (
     <Card className="@container/card">
       <CardHeader>

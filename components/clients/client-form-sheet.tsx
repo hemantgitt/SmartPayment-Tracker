@@ -19,13 +19,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+  ResponsiveSheet,
+  ResponsiveSheetDescription,
+  ResponsiveSheetFooter,
+  ResponsiveSheetHeader,
+  ResponsiveSheetTitle,
+} from "@/components/responsive-sheet"
 import {
   normalizePhone,
   validateClient,
@@ -45,8 +44,7 @@ type Props = {
 
 export function ClientFormSheet({ open, onOpenChange, client, onSubmit }: Props) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+    <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
         {/* Remounted per client so the form always starts from the right values. */}
         <ClientForm
           key={client?.id ?? "new"}
@@ -54,8 +52,7 @@ export function ClientFormSheet({ open, onOpenChange, client, onSubmit }: Props)
           onSubmit={onSubmit}
           onCancel={() => onOpenChange(false)}
         />
-      </SheetContent>
-    </Sheet>
+    </ResponsiveSheet>
   )
 }
 
@@ -100,14 +97,14 @@ function ClientForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader>
-        <SheetTitle>{client ? "Edit client" : "Add client"}</SheetTitle>
-        <SheetDescription>
+      <ResponsiveSheetHeader>
+        <ResponsiveSheetTitle>{client ? "Edit client" : "Add client"}</ResponsiveSheetTitle>
+        <ResponsiveSheetDescription>
           {client
             ? "Update this client's details."
             : "Add a client so you can invoice them."}
-        </SheetDescription>
-      </SheetHeader>
+        </ResponsiveSheetDescription>
+      </ResponsiveSheetHeader>
 
       <div className="flex-1 overflow-y-auto px-4">
         <FieldGroup>
@@ -199,12 +196,12 @@ function ClientForm({
         </FieldGroup>
       </div>
 
-      <SheetFooter>
+      <ResponsiveSheetFooter>
         <Button type="submit">{client ? "Save changes" : "Add client"}</Button>
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-      </SheetFooter>
+      </ResponsiveSheetFooter>
     </form>
   )
 }

@@ -1,5 +1,9 @@
+import type { Metadata } from "next"
+
 import { InvoiceForm } from "@/components/invoices/invoice-form"
 import { SiteHeader } from "@/components/site-header"
+
+export const metadata: Metadata = { title: "New invoice" }
 
 export default function NewInvoicePage() {
   return (

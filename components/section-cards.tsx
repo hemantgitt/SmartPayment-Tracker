@@ -1,3 +1,5 @@
+"use client"
+
 import {
   AlertTriangleIcon,
   ClockIcon,
@@ -15,9 +17,11 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { formatINR } from "@/lib/format"
-import { dashboardStats as s } from "@/lib/mock-data"
+import { getDashboardStats } from "@/lib/mock-data"
 
-const cards = [
+function getCards() {
+  const s = getDashboardStats()
+  return [
   {
     label: "Total Revenue",
     value: formatINR(s.revenue.amount),
@@ -47,9 +51,11 @@ const cards = [
     icon: UsersIcon,
     note: "Active clients on record",
   },
-]
+  ]
+}
 
 export function SectionCards() {
+  const cards = getCards()
   return (
     <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
       {cards.map(({ label, value, badge, icon: Icon, note, destructive }) => (
