@@ -17,7 +17,7 @@ export function SiteHeader({
   backHref?: string
 }) {
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur print:hidden">
+    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur xl:border-b-0 print:hidden">
       <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
         {backHref && (
           <Link
@@ -32,15 +32,15 @@ export function SiteHeader({
             <ArrowLeftIcon />
           </Link>
         )}
-        <SidebarTrigger className="-ml-1 max-md:hidden" />
+        <SidebarTrigger className="-ml-1 max-md:hidden xl:hidden" />
         <Separator
           orientation="vertical"
-          className="mx-2 h-4 max-md:hidden data-vertical:self-auto"
+          className="mx-2 h-4 max-md:hidden xl:hidden data-vertical:self-auto"
         />
-        <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold">
+        <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold xl:text-xl xl:font-semibold xl:tracking-tight">
           {title}
         </h1>
-        <div className={showNewInvoice ? "ml-auto" : "ml-auto"}>
+        <div className="ml-auto xl:hidden">
           <ThemeToggle />
         </div>
         {showNewInvoice && (

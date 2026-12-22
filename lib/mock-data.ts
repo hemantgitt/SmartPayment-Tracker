@@ -1,4 +1,4 @@
-// All mock data for the Smart Invoice tracker lives here (UI only, no backend yet).
+// All mock data for the Paylane lives here (UI only, no backend yet).
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue"
 

@@ -6,11 +6,11 @@ import * as React from "react"
 import {
   FileTextIcon,
   LayoutDashboardIcon,
-  ReceiptIndianRupeeIcon,
   Settings2Icon,
   UsersIcon,
 } from "lucide-react"
 
+import { LogoMark } from "@/components/logo"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
@@ -46,8 +46,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               className="data-[slot=sidebar-menu-button]:p-1.5!"
               render={<Link href="/" />}
             >
-              <ReceiptIndianRupeeIcon className="size-5!" />
-              <span className="text-base font-semibold">Smart Invoice</span>
+              <LogoMark className="size-6!" />
+              <span className="text-base font-bold tracking-tight">
+                Paylane
+              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

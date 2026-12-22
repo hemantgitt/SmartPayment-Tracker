@@ -1,4 +1,4 @@
-# Smart Invoice
+# Paylane
 
 GST invoicing and payment tracking UI (Next.js + shadcn/ui). Everything runs on in-memory mock data
 in `lib/mock-data.ts`; there is no backend yet, so changes reset on a full page reload.

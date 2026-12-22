@@ -6,6 +6,8 @@ import { BellIcon, CircleCheckIcon, SearchIcon } from "lucide-react"
 import { Bar, BarChart, Cell, XAxis } from "recharts"
 
 import { ClientAvatar } from "@/components/client-avatar"
+import { Logo } from "@/components/logo"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { InvoiceStatusDot } from "@/components/invoice-status-badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -100,8 +102,14 @@ export function MobileHome() {
   return (
     <div className="flex flex-col gap-4 p-4 pb-6 md:hidden">
       <header className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
-        <h1 className="text-3xl font-semibold tracking-tight">Home</h1>
+        <h1>
+          <Logo markClassName="size-9" textClassName="text-2xl" />
+        </h1>
         <div className="flex gap-2">
+          <ThemeToggle
+            variant="outline"
+            className="size-11 rounded-full bg-card"
+          />
           <Link
             href="/dashboard/invoices"
             aria-label="Search invoices"
