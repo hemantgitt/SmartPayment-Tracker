@@ -98,3 +98,18 @@ describe("validateLogoFile", () => {
     assert.ok(validateLogoFile({ type: "image/png", size: 1024 * 1024 + 1 }))
   })
 })
+
+import { gstinStatus } from "./settings-validation.ts"
+
+describe("gstinStatus", () => {
+  it("walks from empty to ok", () => {
+    assert.equal(gstinStatus("", "Karnataka").kind, "empty")
+    assert.equal(gstinStatus("29AAA", "Karnataka").kind, "typing")
+    assert.equal(gstinStatus("29AAAPJ1234A1Z", "Karnataka").kind, "typing")
+    assert.equal(gstinStatus("29AAAPJ1234A1Z5", "Karnataka").kind, "ok")
+  })
+  it("flags bad format and a state mismatch", () => {
+    assert.equal(gstinStatus("XXAAAPJ1234A1Z5", "Karnataka").kind, "invalid-format")
+    assert.equal(gstinStatus("27AAAPJ1234A1Z5", "Karnataka").kind, "state-mismatch")
+  })
+})

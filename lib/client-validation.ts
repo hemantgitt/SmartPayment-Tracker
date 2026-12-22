@@ -33,8 +33,10 @@ export function validateClient(v: ClientFormValues): ClientFormErrors {
   else if (!EMAIL_RE.test(v.email.trim())) errors.email = "Enter a valid email address."
 
   if (!v.phone.trim()) errors.phone = "Phone number is required."
+  else if (normalizePhone(v.phone).length !== 10)
+    errors.phone = "Phone number must be exactly 10 digits."
   else if (!PHONE_RE.test(normalizePhone(v.phone)))
-    errors.phone = "Enter a valid 10-digit mobile number (starting with 6–9)."
+    errors.phone = "Mobile number should start with 6, 7, 8 or 9."
 
   if (!v.state) errors.state = "Select a state."
 

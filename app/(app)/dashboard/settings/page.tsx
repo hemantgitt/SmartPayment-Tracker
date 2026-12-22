@@ -8,8 +8,12 @@ export const metadata: Metadata = { title: "Settings" }
 export default function SettingsPage() {
   return (
     <>
-      <SiteHeader title="Settings" />
-      <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
+      {/* App bar for phones/tablets (no New invoice here); from xl the in-page title replaces it. */}
+      <div className="contents xl:hidden">
+        <SiteHeader title="Settings" showNewInvoice={false} />
+      </div>
+      <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 p-4 lg:px-6 lg:py-6">
+        <h1 className="hidden text-2xl font-semibold tracking-tight xl:block">Settings</h1>
         <SettingsForm />
       </div>
     </>
