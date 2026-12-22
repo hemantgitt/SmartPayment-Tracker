@@ -3,6 +3,7 @@ import { ArrowLeftIcon, PlusIcon } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { MobileHeaderActions } from "@/components/mobile-header-actions"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 
@@ -40,8 +41,9 @@ export function SiteHeader({
         <h1 className="text-base font-medium max-md:truncate max-md:text-lg max-md:font-semibold xl:text-xl xl:font-semibold xl:tracking-tight">
           {title}
         </h1>
-        <div className="ml-auto xl:hidden">
-          <ThemeToggle />
+        <div className="ml-auto flex items-center gap-2 xl:hidden">
+          <ThemeToggle className="max-md:size-9 max-md:rounded-full max-md:border max-md:bg-card" />
+          <MobileHeaderActions />
         </div>
         {showNewInvoice && (
           <Link
