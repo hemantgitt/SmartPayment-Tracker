@@ -21,3 +21,13 @@ export function formatDate(iso: string) {
     year: "numeric",
   })
 }
+
+const inrPaise = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+/** Exact amount with paise, e.g. ₹1,18,000.50. */
+export const formatPaise = (paise: number) => inrPaise.format(paise / 100)

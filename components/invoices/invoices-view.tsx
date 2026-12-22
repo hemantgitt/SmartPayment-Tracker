@@ -2,7 +2,14 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { FileTextIcon, FilterXIcon, PlusIcon, SearchIcon } from "lucide-react"
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  FileTextIcon,
+  FilterXIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react"
 import type { DateRange } from "react-day-picker"
 import { toast } from "sonner"
 
@@ -52,15 +59,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate, formatINR } from "@/lib/format"
 import {
   clients,
+  deleteInvoice,
   getClientName,
   invoices as initialInvoices,
+  updateInvoice,
   type Invoice,
   type InvoiceStatus,
 } from "@/lib/mock-data"
+
+const PAGE_SIZE = 7
 
 type Tab = "all" | InvoiceStatus
 const TABS: { value: Tab; label: string }[] = [
@@ -70,6 +80,11 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "paid", label: "Paid" },
   { value: "overdue", label: "Overdue" },
 ]
+
+const statusItems = TABS.map((t) => ({
+  value: t.value,
+  label: t.value === "all" ? "All statuses" : t.label,
+}))
 
 const clientItems = [
   { value: "all", label: "All clients" },
@@ -112,6 +127,15 @@ export function InvoicesView() {
   const filtered = tab === "all" ? base : base.filter((i) => i.status === tab)
   const count = (t: Tab) => (t === "all" ? base.length : base.filter((i) => i.status === t).length)
 
+  // Pagination. The page resets to 1 whenever a filter changes (its "sig" no longer matches).
+  const sig = [tab, clientId, from, to, q].join("|")
+  const [pageState, setPageState] = React.useState({ sig, page: 1 })
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const page = Math.min(pageState.sig === sig ? pageState.page : 1, pageCount)
+  const setPage = (p: number) => setPageState({ sig, page: p })
+  const firstIndex = (page - 1) * PAGE_SIZE
+  const visible = filtered.slice(firstIndex, firstIndex + PAGE_SIZE)
+
   const hasFilters = tab !== "all" || clientId !== "all" || !!range?.from || !!q
   const clearFilters = () => {
     setTab("all")
@@ -121,6 +145,7 @@ export function InvoicesView() {
   }
 
   function markPaid(inv: Invoice) {
+    updateInvoice(inv.id, { status: "paid" })
     setList((prev) => prev.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i)))
     setViewing(null)
     toast.success(`${inv.id} marked as paid`, { description: formatINR(inv.amount) })
@@ -128,6 +153,7 @@ export function InvoicesView() {
 
   function confirmDelete() {
     if (!deleting) return
+    deleteInvoice(deleting.id)
     setList((prev) => prev.filter((i) => i.id !== deleting.id))
     toast.success(`${deleting.id} deleted`)
     setDeleting(null)
@@ -154,21 +180,6 @@ export function InvoicesView() {
         </CardHeader>
 
         <CardContent className="flex flex-col gap-4">
-          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-            <div className="-mx-1 overflow-x-auto px-1">
-              <TabsList>
-                {TABS.map((t) => (
-                  <TabsTrigger key={t.value} value={t.value}>
-                    {t.label}
-                    <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
-                      {count(t.value)}
-                    </span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-          </Tabs>
-
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="relative sm:w-64">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -181,6 +192,25 @@ export function InvoicesView() {
                 className="pl-8"
               />
             </div>
+            <Select
+              items={statusItems}
+              value={tab}
+              onValueChange={(v) => setTab((v ?? "all") as Tab)}
+            >
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusItems.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>
+                    {t.label}
+                    <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+                      {count(t.value)}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Select
               items={clientItems}
               value={clientId}
@@ -251,9 +281,13 @@ export function InvoicesView() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filtered.map((inv) => (
+                    {visible.map((inv) => (
                       <TableRow key={inv.id}>
-                        <TableCell className="font-medium tabular-nums">{inv.id}</TableCell>
+                        <TableCell className="font-medium tabular-nums">
+                          <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">
+                            {inv.id}
+                          </Link>
+                        </TableCell>
                         <TableCell>{getClientName(inv.clientId)}</TableCell>
                         <TableCell>{formatDate(inv.issueDate)}</TableCell>
                         <TableCell>
@@ -272,12 +306,16 @@ export function InvoicesView() {
 
               {/* Mobile: cards */}
               <ul className="flex flex-col gap-3 md:hidden">
-                {filtered.map((inv) => (
+                {visible.map((inv) => (
                   <li key={inv.id}>
                     <Card size="sm" className="shadow-xs">
                       <CardHeader className="flex-row items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <CardTitle className="tabular-nums">{inv.id}</CardTitle>
+                          <CardTitle className="tabular-nums">
+                            <Link href={`/dashboard/invoices/${inv.id}`} className="hover:underline">
+                              {inv.id}
+                            </Link>
+                          </CardTitle>
                           <CardDescription className="truncate">
                             {getClientName(inv.clientId)}
                           </CardDescription>
@@ -312,6 +350,37 @@ export function InvoicesView() {
                   </li>
                 ))}
               </ul>
+
+              {filtered.length > PAGE_SIZE && (
+                <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    Showing {firstIndex + 1}–{firstIndex + visible.length} of {filtered.length}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage(page - 1)}
+                      disabled={page === 1}
+                    >
+                      <ChevronLeftIcon />
+                      Previous
+                    </Button>
+                    <span className="px-1 text-sm tabular-nums">
+                      Page {page} of {pageCount}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage(page + 1)}
+                      disabled={page === pageCount}
+                    >
+                      Next
+                      <ChevronRightIcon />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </CardContent>
