@@ -175,26 +175,26 @@
   }
 }
 
-/* ---- Invoice "paper": follows the theme on screen, but always prints light ---- */
-@media print {
-  .invoice-paper {
-    color-scheme: light;
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.45 0 0);
-    --border: oklch(0.922 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-  }
+/* ---- Invoice paper: always the same light palette, also in dark mode ---- */
+.invoice-paper {
+  color-scheme: light;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --primary: #6d5bf0;
+  --primary-foreground: #ffffff;
+  --muted: #f5f3ff;
+  --muted-foreground: #71717a;
+  --border: #e4e4e7;
+  --destructive: #dc2626;
+  --success: #15803d;
+  --warning: #b45309;
 }
 
+/* ---- Invoice "paper": follows the theme on screen, but always prints light ---- */
 @media print {
   @page {
+    size: A4;
     margin: 12mm;
   }
   html,
@@ -217,7 +217,14 @@
     box-shadow: none !important;
     background: white !important;
   }
+  /* Tighter spacing so a normal invoice fits one A4 page. */
+  .print-area > div:last-child {
+    padding: 4mm 2mm !important;
+    gap: 14px !important;
+  }
   .print-area {
+    max-width: none !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
     --tw-ring-shadow: 0 0 #0000 !important;
     border: 0 !important;
@@ -237,4 +244,18 @@
     border-radius: 0 !important;
     box-shadow: none !important;
   }
+}
+
+/* Smooth theme switch: only while the toggle adds .theme-fade (reduce-motion rule above zeroes it). */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 300ms ease,
+    color 300ms ease,
+    border-color 300ms ease,
+    fill 300ms ease,
+    stroke 300ms ease,
+    box-shadow 300ms ease !important;
 }

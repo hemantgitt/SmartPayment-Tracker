@@ -1,20 +1,22 @@
-import { InvoiceStatusBadge } from "@/components/invoice-status-badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { formatDate, formatPaise } from "@/lib/format"
+"use client"
+
+import * as React from "react"
+import { CheckIcon, CopyIcon } from "lucide-react"
+import { QRCodeSVG } from "qrcode.react"
+import { toast } from "sonner"
+
+import { daysFromToday } from "@/components/dashboard/shared"
+import { InvoiceStatusPill } from "@/components/invoice-status-badge"
+import { formatDate, formatPaise, amountInWords } from "@/lib/format"
 import type { InvoiceTotals, LineItemInput } from "@/lib/invoice-calc"
 import { business, type Client, type InvoiceStatus } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
-export type DocumentItem = LineItemInput & { description: string }
+export type DocumentItem = LineItemInput & {
+  description: string
+  /** HSN / SAC code */
+  hsn?: string
+}
 
 export type InvoiceDocumentProps = {
   number: string
@@ -28,13 +30,60 @@ export type InvoiceDocumentProps = {
   /** true = CGST + SGST, false = IGST, null = no client picked yet */
   intraState: boolean | null
   notes?: string
+  /** Paid invoices show the paid date instead of "due in X days". */
+  paidDate?: string
   className?: string
 }
 
+/** UPI deep link / QR payload with the exact amount. */
+export function upiLink(number: string, totalPaise: number) {
+  const q = new URLSearchParams({
+    pa: business.upiId,
+    pn: business.name,
+    am: (totalPaise / 100).toFixed(2),
+    cu: "INR",
+    tn: number,
+  })
+  return `upi://pay?${q.toString().replace(/\+/g, "%20")}`
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = React.useState(false)
+  return (
+    <button
+      type="button"
+      aria-label={`Copy ${label}`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value)
+          setDone(true)
+          toast.success(`${label} copied`)
+          setTimeout(() => setDone(false), 1500)
+        } catch {
+          toast.error("Couldn't copy")
+        }
+      }}
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary print:hidden"
+    >
+      {done ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+    </button>
+  )
+}
+
+function dueLine(status: InvoiceStatus, dueDate: string, paidDate?: string) {
+  if (status === "paid")
+    return paidDate ? `Paid on ${formatDate(paidDate)}` : "Paid"
+  if (!dueDate) return null
+  const d = daysFromToday(dueDate)
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
+  if (d < 0) return `${days(-d)} overdue`
+  return d === 0 ? "Due today" : `Due in ${days(d)}`
+}
+
 /**
- * The one invoice layout, used for the live preview in the form, the invoice
- * detail page and the public client page. It only renders; every amount comes
- * from `totals`. Follows the theme on screen; globals.css forces light colours when printing.
+ * The one invoice layout: invoice view, public page, live preview and print/PDF.
+ * It only renders; every amount comes from `totals`. Always light paper (the
+ * palette is scoped to .invoice-paper in globals.css), also in dark mode.
  */
 export function InvoiceDocument({
   number,
@@ -46,21 +95,29 @@ export function InvoiceDocument({
   totals,
   intraState,
   notes,
+  paidDate,
   className,
 }: InvoiceDocumentProps) {
   const dash = <span className="text-muted-foreground/70">—</span>
   const showDiscount = totals.discountPaise > 0
+  const showTaxable = totals.taxablePaise !== totals.subtotalPaise
+  const showHsn = items.some((i) => i.hsn)
+  const late = status === "overdue" || (status !== "paid" && !!dueDate && daysFromToday(dueDate) < 0)
+  const hint = dueLine(status, dueDate, paidDate)
+  const bank = business.bank
 
   return (
-    <Card
+    <article
       aria-label={`Invoice ${number}`}
       className={cn(
-        "invoice-paper print-area @container/invoice w-full shadow-sm",
+        "invoice-paper print-area @container/invoice mx-auto w-full max-w-[794px] overflow-hidden rounded-2xl bg-card text-sm text-foreground shadow-sm ring-1 ring-black/5",
         className
       )}
     >
-      <CardContent className="flex flex-col gap-6 text-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="h-1.5 bg-primary" />
+      <div className="flex flex-col gap-6 p-6 @lg/invoice:p-10">
+        {/* Header */}
+        <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-start gap-3">
             {business.logo && (
               // Data URL from the settings upload, so next/image has nothing to optimise.
@@ -73,8 +130,9 @@ export function InvoiceDocument({
             )}
             <div className="min-w-0">
               <p className="text-lg font-semibold">{business.name}</p>
-              <p className="max-w-xs text-muted-foreground">
-                {business.address}
+              <p className="max-w-xs text-muted-foreground">{business.address}</p>
+              <p className="text-muted-foreground">
+                {business.email} · {business.phone}
               </p>
               <p className="mt-1 font-mono text-xs text-muted-foreground">
                 GSTIN {business.gstin}
@@ -82,17 +140,44 @@ export function InvoiceDocument({
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 text-right">
-            <p className="text-lg font-semibold tracking-wide uppercase">
+            <p className="text-xl font-bold tracking-[0.12em] text-primary uppercase">
               Tax invoice
             </p>
             <p className="font-medium tabular-nums">{number}</p>
-            <InvoiceStatusBadge status={status} />
+            <InvoiceStatusPill status={status} />
           </div>
-        </div>
+        </header>
 
-        <Separator />
+        {/* Amount band */}
+        <section className="grid grid-cols-2 items-end gap-4 rounded-xl bg-muted px-5 py-4 @lg/invoice:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="col-span-2 @lg/invoice:col-span-1">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {status === "paid" ? "Amount paid" : "Amount due"}
+            </p>
+            <p className="text-3xl font-bold tracking-tight text-primary tabular-nums">
+              {formatPaise(totals.totalPaise)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Due date
+            </p>
+            <p className="font-medium tabular-nums">
+              {dueDate ? formatDate(dueDate) : dash}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Status
+            </p>
+            <p className={cn("font-medium", late && "text-destructive")}>
+              {hint ?? dash}
+            </p>
+          </div>
+        </section>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* Parties */}
+        <section className="grid gap-4 @lg/invoice:grid-cols-2">
           <div>
             <SectionLabel>Bill to</SectionLabel>
             {client ? (
@@ -108,24 +193,23 @@ export function InvoiceDocument({
               <p className="text-muted-foreground">Select a client</p>
             )}
           </div>
-          <dl className="grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1 sm:text-right">
-            <dt className="text-muted-foreground">Issue date</dt>
-            <dd className="tabular-nums">
-              {issueDate ? formatDate(issueDate) : dash}
-            </dd>
-            <dt className="text-muted-foreground">Due date</dt>
-            <dd className="tabular-nums">
-              {dueDate ? formatDate(dueDate) : dash}
-            </dd>
-            <dt className="text-muted-foreground">Place of supply</dt>
-            <dd>{client?.state ?? dash}</dd>
-          </dl>
-        </div>
+          <div>
+            <SectionLabel>Invoice details</SectionLabel>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+              <dt className="text-muted-foreground">Issue date</dt>
+              <dd className="tabular-nums">{issueDate ? formatDate(issueDate) : dash}</dd>
+              <dt className="text-muted-foreground">Due date</dt>
+              <dd className="tabular-nums">{dueDate ? formatDate(dueDate) : dash}</dd>
+              <dt className="text-muted-foreground">Place of supply</dt>
+              <dd>{client?.state ?? dash}</dd>
+            </dl>
+          </div>
+        </section>
 
-        {/* Narrow containers (phones, the form's half-width preview): one block per item. */}
-        <ul className="flex flex-col divide-y border-y @lg/invoice:hidden">
+        {/* Items: one block per item in narrow containers, table when there is room */}
+        <ul className="flex flex-col divide-y rounded-lg border @lg/invoice:hidden">
           {items.map((item, i) => (
-            <li key={i} className="flex items-start justify-between gap-4 py-3">
+            <li key={i} className="flex items-start justify-between gap-4 p-3">
               <div className="min-w-0">
                 <p className="font-medium break-words">
                   {item.description.trim() || (
@@ -133,11 +217,10 @@ export function InvoiceDocument({
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
+                  {item.hsn ? `HSN/SAC ${item.hsn} · ` : ""}
                   {item.quantity || 0} × {formatPaise(item.ratePaise)}
-                  {item.discountPercent
-                    ? ` · ${item.discountPercent}% off`
-                    : ""}{" "}
-                  · GST {item.gstPercent}%
+                  {item.discountPercent ? ` · ${item.discountPercent}% off` : ""} · GST{" "}
+                  {item.gstPercent}%
                 </p>
               </div>
               <p className="shrink-0 font-medium tabular-nums">
@@ -146,155 +229,175 @@ export function InvoiceDocument({
             </li>
           ))}
           {items.length === 0 && (
-            <li className="py-6 text-center text-muted-foreground">
-              No line items yet
-            </li>
+            <li className="py-6 text-center text-muted-foreground">No line items yet</li>
           )}
         </ul>
 
-        <div className="hidden @lg/invoice:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-0">Item</TableHead>
-                <TableHead className="text-right">Qty</TableHead>
-                <TableHead className="text-right">Rate</TableHead>
-                {showDiscount && (
-                  <TableHead className="text-right">Disc.</TableHead>
-                )}
-                <TableHead className="text-right">GST</TableHead>
-                <TableHead className="pr-0 text-right">Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <div className="hidden overflow-hidden rounded-lg border @lg/invoice:block">
+          <table className="w-full text-sm">
+            <thead className="bg-muted text-xs tracking-wide text-muted-foreground uppercase">
+              <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium">
+                <th className="w-8 text-left">#</th>
+                <th className="text-left">Item</th>
+                {showHsn && <th className="text-left">HSN/SAC</th>}
+                <th className="text-right">Qty</th>
+                <th className="text-right">Rate</th>
+                {showDiscount && <th className="text-right">Disc.</th>}
+                <th className="text-right">GST</th>
+                <th className="text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody className="[&>tr]:break-inside-avoid [&>tr:not(:last-child)]:border-b [&>tr>td]:px-3 [&>tr>td]:py-3">
               {items.map((item, i) => (
-                <TableRow key={i} className="align-top">
-                  <TableCell className="pl-0 break-words whitespace-normal">
+                <tr key={i} className="align-top">
+                  <td className="text-muted-foreground tabular-nums">{i + 1}</td>
+                  <td className="break-words">
                     {item.description.trim() || (
-                      <span className="text-muted-foreground">
-                        Item {i + 1}
-                      </span>
+                      <span className="text-muted-foreground">Item {i + 1}</span>
                     )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {item.quantity || 0}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatPaise(item.ratePaise)}
-                  </TableCell>
-                  {showDiscount && (
-                    <TableCell className="text-right tabular-nums">
-                      {item.discountPercent ? `${item.discountPercent}%` : "—"}
-                    </TableCell>
+                  </td>
+                  {showHsn && (
+                    <td className="font-mono text-xs text-muted-foreground">
+                      {item.hsn || "—"}
+                    </td>
                   )}
-                  <TableCell className="text-right tabular-nums">
-                    {item.gstPercent}%
-                  </TableCell>
-                  <TableCell className="pr-0 text-right font-medium tabular-nums">
+                  <td className="text-right tabular-nums">{item.quantity || 0}</td>
+                  <td className="text-right tabular-nums">{formatPaise(item.ratePaise)}</td>
+                  {showDiscount && (
+                    <td className="text-right tabular-nums">
+                      {item.discountPercent ? `${item.discountPercent}%` : "—"}
+                    </td>
+                  )}
+                  <td className="text-right tabular-nums">{item.gstPercent}%</td>
+                  <td className="text-right font-medium tabular-nums">
                     {formatPaise(totals.lines[i]?.taxablePaise ?? 0)}
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ))}
               {items.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={showDiscount ? 6 : 5}
-                    className="py-6 text-center text-muted-foreground"
-                  >
+                <tr>
+                  <td colSpan={8} className="py-6 text-center text-muted-foreground">
                     No line items yet
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               )}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
 
-        <dl className="ml-auto flex w-full max-w-xs flex-col gap-1.5">
-          <Row label="Subtotal" value={formatPaise(totals.subtotalPaise)} />
-          {showDiscount && (
-            <Row
-              label="Discount"
-              value={`− ${formatPaise(totals.discountPaise)}`}
-            />
+        {/* Totals */}
+        <div className="flex flex-col gap-2 break-inside-avoid">
+          <dl className="ml-auto flex w-full max-w-xs flex-col gap-1.5">
+            <Row label="Subtotal" value={formatPaise(totals.subtotalPaise)} />
+            {showDiscount && (
+              <Row label="Discount" value={`− ${formatPaise(totals.discountPaise)}`} />
+            )}
+            {showTaxable && (
+              <Row label="Taxable value" value={formatPaise(totals.taxablePaise)} />
+            )}
+            {intraState === true && (
+              <>
+                <Row label="CGST" value={formatPaise(totals.cgstPaise)} />
+                <Row label="SGST" value={formatPaise(totals.sgstPaise)} />
+              </>
+            )}
+            {intraState === false && (
+              <Row label="IGST" value={formatPaise(totals.igstPaise)} />
+            )}
+            {intraState === null && (
+              <Row
+                label="GST"
+                value={formatPaise(totals.taxPaise)}
+                hint="Split into CGST + SGST or IGST once a client is chosen"
+              />
+            )}
+            {totals.roundOffPaise !== 0 && (
+              <Row
+                label="Round off"
+                value={`${totals.roundOffPaise < 0 ? "− " : "+ "}${formatPaise(Math.abs(totals.roundOffPaise))}`}
+              />
+            )}
+            <div className="mt-1 flex items-baseline justify-between gap-4 rounded-lg bg-primary px-3 py-2 text-base font-semibold text-primary-foreground">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{formatPaise(totals.totalPaise)}</dd>
+            </div>
+          </dl>
+          <p className="text-right text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Amount in words: </span>
+            {amountInWords(totals.totalPaise)}
+          </p>
+        </div>
+
+        {/* Payment */}
+        <section className="grid gap-5 rounded-xl bg-muted p-5 break-inside-avoid @lg/invoice:grid-cols-[auto_1fr_1fr]">
+          {business.upiId && status !== "paid" && (
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="rounded-lg bg-white p-2 ring-1 ring-black/5">
+                <QRCodeSVG
+                  value={upiLink(number, totals.totalPaise)}
+                  size={104}
+                  level="M"
+                  fgColor="#18181B"
+                  bgColor="#FFFFFF"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Scan to pay {formatPaise(totals.totalPaise)}
+              </p>
+            </div>
           )}
-          <Row label="Taxable value" value={formatPaise(totals.taxablePaise)} />
-          {intraState === true && (
-            <>
-              <Row label="CGST" value={formatPaise(totals.cgstPaise)} />
-              <Row label="SGST" value={formatPaise(totals.sgstPaise)} />
-            </>
-          )}
-          {intraState === false && (
-            <Row label="IGST" value={formatPaise(totals.igstPaise)} />
-          )}
-          {intraState === null && (
-            <Row
-              label="GST"
-              value={formatPaise(totals.taxPaise)}
-              hint="Split into CGST + SGST or IGST once a client is chosen"
-            />
-          )}
-          {totals.roundOffPaise !== 0 && (
-            <Row
-              label="Round off"
-              value={`${totals.roundOffPaise < 0 ? "− " : "+ "}${formatPaise(Math.abs(totals.roundOffPaise))}`}
-            />
-          )}
-          <Separator className="my-1" />
-          <div className="flex items-baseline justify-between gap-4 text-base font-semibold">
-            <dt>Total</dt>
-            <dd className="tabular-nums">{formatPaise(totals.totalPaise)}</dd>
+          <div>
+            <SectionLabel>Pay via UPI</SectionLabel>
+            <p className="flex items-center gap-1 font-mono text-xs leading-6">
+              {business.upiId}
+              <CopyButton value={business.upiId} label="UPI ID" />
+            </p>
           </div>
-        </dl>
-
-        <Separator />
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <SectionLabel>Bank details</SectionLabel>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5">
               <dt className="text-muted-foreground">Account name</dt>
-              <dd>{business.bank.accountName}</dd>
+              <dd>{bank.accountName}</dd>
               <dt className="text-muted-foreground">Bank</dt>
-              <dd>{business.bank.bankName}</dd>
+              <dd>{bank.bankName}</dd>
               <dt className="text-muted-foreground">Account no.</dt>
-              <dd className="font-mono text-xs leading-5">
-                {business.bank.accountNumber}
+              <dd className="flex items-center gap-1 font-mono text-xs leading-6">
+                {bank.accountNumber}
+                <CopyButton value={bank.accountNumber} label="Account number" />
               </dd>
               <dt className="text-muted-foreground">IFSC</dt>
-              <dd className="font-mono text-xs leading-5">
-                {business.bank.ifsc}
+              <dd className="flex items-center gap-1 font-mono text-xs leading-6">
+                {bank.ifsc}
+                <CopyButton value={bank.ifsc} label="IFSC" />
               </dd>
             </dl>
           </div>
-          {business.upiId && (
-            <div>
-              <SectionLabel>Pay via UPI</SectionLabel>
-              <p className="font-mono text-xs leading-5">{business.upiId}</p>
-            </div>
-          )}
-        </div>
+        </section>
 
         {notes?.trim() && (
-          <div>
+          <div className="break-inside-avoid">
             <SectionLabel>Notes</SectionLabel>
-            <p className="whitespace-pre-wrap text-muted-foreground">
-              {notes.trim()}
-            </p>
+            <p className="whitespace-pre-wrap text-muted-foreground">{notes.trim()}</p>
           </div>
         )}
 
-        <p className="text-center text-xs text-muted-foreground">
-          This is a computer-generated invoice and does not need a signature.
-        </p>
-      </CardContent>
-    </Card>
+        <footer className="flex items-end justify-between gap-6 pt-6 break-inside-avoid">
+          <p className="max-w-xs text-xs text-muted-foreground">
+            Thank you for your business.
+          </p>
+          <div className="w-48 text-center">
+            <p className="mb-8 text-xs text-muted-foreground">For {business.name}</p>
+            <div className="border-t pt-1 text-xs font-medium">Authorised signatory</div>
+          </div>
+        </footer>
+      </div>
+    </article>
   )
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <p className="mb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
       {children}
     </p>
   )

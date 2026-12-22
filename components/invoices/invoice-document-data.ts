@@ -17,5 +17,6 @@ export function toDocumentProps(inv: Invoice): InvoiceDocumentProps {
     totals: calculateInvoice(items, intraState === true),
     intraState,
     notes: inv.notes,
+    paidDate: inv.paidDate,
   }
 }
