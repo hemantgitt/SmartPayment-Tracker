@@ -16,8 +16,11 @@ export async function loginAction(raw: { email: string; password: string }): Pro
     await signIn("credentials", { email: parsed.email, password: parsed.password, redirect: false })
     return { ok: true }
   } catch (e) {
-    if (e instanceof AuthError) return { ok: false, error: "Incorrect email or password." }
-    return { ok: false, error: "Couldn't sign you in. Please try again." }
+    // Only a real wrong-credentials result is "incorrect"; anything else (database, secret) is ours.
+    if (e instanceof AuthError && e.type === "CredentialsSignin")
+      return { ok: false, error: "Incorrect email or password." }
+    console.error("[auth] login failed:", e)
+    return { ok: false, error: "Something went wrong on our side. Please try again in a moment." }
   }
 }
 
@@ -46,7 +49,8 @@ export async function signupAction(raw: {
     })
     await signIn("credentials", { email, password, redirect: false })
     return { ok: true }
-  } catch {
+  } catch (e) {
+    console.error("[auth] signup failed:", e)
     return { ok: false, error: "Couldn't create your account. Please try again." }
   }
 }
