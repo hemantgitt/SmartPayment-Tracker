@@ -54,7 +54,7 @@ export function DateRangeFilter({
           selected={value}
           onSelect={onChange}
           numberOfMonths={isMobile ? 1 : 2}
-          defaultMonth={value?.from ?? new Date(2026, 10, 1)}
+          defaultMonth={value?.from ?? new Date()}
         />
         {value?.from && (
           <div className="border-t p-2">

@@ -53,14 +53,17 @@ export function ProfileDialog({
     photo?: string
   }>({})
 
-  // Start from the saved values each time the dialog opens.
-  React.useEffect(() => {
-    if (!open) return
-    setName(user.name)
-    setPhone(user.phone)
-    setAvatar(user.image)
-    setErrors({})
-  }, [open, user])
+  // Start from the saved values each time the dialog opens (state reset while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setName(user.name)
+      setPhone(user.phone)
+      setAvatar(user.image)
+      setErrors({})
+    }
+  }
 
   function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
