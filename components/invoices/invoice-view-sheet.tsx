@@ -44,8 +44,8 @@ export function InvoiceViewSheet({
         {invoice && (
           <>
             <ResponsiveSheetHeader>
-              <ResponsiveSheetTitle>{invoice.id}</ResponsiveSheetTitle>
-              <ResponsiveSheetDescription>Invoice summary</ResponsiveSheetDescription>
+              <ResponsiveSheetTitle>{client?.name ?? "Unknown client"}</ResponsiveSheetTitle>
+              <ResponsiveSheetDescription>{invoice.id}</ResponsiveSheetDescription>
             </ResponsiveSheetHeader>
             <div className="flex flex-col gap-4 px-4">
               <div className="flex items-end justify-between">

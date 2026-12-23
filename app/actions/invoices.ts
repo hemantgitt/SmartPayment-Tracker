@@ -177,8 +177,17 @@ export async function deleteInvoiceAction(number: string): Promise<InvoiceResult
   const uid = await userId()
   if (!uid) return SIGNED_OUT
   try {
-    const { count } = await db.invoice.deleteMany({ where: { userId: uid, number } })
-    if (count === 0) return { ok: false, error: "Invoice not found." }
+    // Only drafts can go. An invoice that has been issued keeps its number for good, so numbering has no gaps or repeats.
+    const { count } = await db.invoice.deleteMany({ where: { userId: uid, number, status: "draft" } })
+    if (count === 0) {
+      const exists = await db.invoice.findUnique({ where: { userId_number: { userId: uid, number } } })
+      return {
+        ok: false,
+        error: exists
+          ? "Only draft invoices can be deleted. Issued invoices keep their number."
+          : "Invoice not found.",
+      }
+    }
     refresh()
     return { ok: true }
   } catch (e) {

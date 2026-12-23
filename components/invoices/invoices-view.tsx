@@ -61,6 +61,7 @@ import {
 import { formatDate, formatINR } from "@/lib/format"
 import { deleteInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
+import { invoiceLabel } from "@/lib/invoice-label"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
 import type { Invoice, InvoiceStatus } from "@/lib/types"
 
@@ -176,11 +177,13 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   function confirmDelete() {
     if (!deleting) return
     const target = deleting
+    const label = invoiceLabel(getClientName(target.clientId), target.id)
     setDeleting(null)
     startTransition(async () => {
+      const tid = toast.loading(`Deleting ${label}…`)
       const res = await deleteInvoiceAction(target.id)
-      if (res.ok) toast.success(`${target.id} deleted`)
-      else toast.error(res.error)
+      if (res.ok) toast.success(`${label} deleted`, { id: tid })
+      else toast.error(res.error, { id: tid })
     })
   }
 
@@ -506,7 +509,9 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleting?.id}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Delete {deleting ? invoiceLabel(getClientName(deleting.clientId), deleting.id) : ""}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the{" "}
               {deleting ? formatINR(deleting.amount) : ""} invoice for{" "}

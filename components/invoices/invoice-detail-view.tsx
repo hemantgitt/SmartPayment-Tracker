@@ -39,6 +39,7 @@ import {
 import { formatDate, formatINR } from "@/lib/format"
 import { deleteInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
+import { invoiceLabel } from "@/lib/invoice-label"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
 import { todayISO } from "@/lib/today"
 
@@ -81,14 +82,16 @@ export function InvoiceDetailView({ id }: { id: string }) {
   function confirmDelete() {
     if (!invoice) return
     const inv = invoice
+    const label = invoiceLabel(client?.name, inv.id)
     startTransition(async () => {
+      const tid = toast.loading(`Deleting ${label}…`)
       const res = await deleteInvoiceAction(inv.id)
       if (!res.ok) {
-        toast.error(res.error)
+        toast.error(res.error, { id: tid })
         setConfirmingDelete(false)
         return
       }
-      toast.success(`${inv.id} deleted`)
+      toast.success(`${label} deleted`, { id: tid })
       router.push("/dashboard/invoices")
     })
   }
@@ -133,14 +136,16 @@ export function InvoiceDetailView({ id }: { id: string }) {
             <DownloadIcon />
             Download PDF
           </Button>
-          <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setConfirmingDelete(true)}
-          >
-            <Trash2Icon />
-            Delete
-          </Button>
+          {isDraft && (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <Trash2Icon />
+              Delete
+            </Button>
+          )}
         </div>
       </div>
 
@@ -194,14 +199,18 @@ export function InvoiceDetailView({ id }: { id: string }) {
                 Copy client link
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              <Trash2Icon />
-              Delete
-            </DropdownMenuItem>
+            {isDraft && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  <Trash2Icon />
+                  Delete
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </StickyActions>
@@ -209,7 +218,7 @@ export function InvoiceDetailView({ id }: { id: string }) {
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {invoice.id}?</AlertDialogTitle>
+            <AlertDialogTitle>Delete {invoiceLabel(client?.name, invoice.id)}?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the {formatINR(invoice.amount)} invoice
               for {client?.name ?? "this client"}

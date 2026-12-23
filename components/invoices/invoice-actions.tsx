@@ -17,6 +17,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { Invoice } from "@/lib/types"
 
+/** Only drafts can be deleted: an issued invoice keeps its number. */
+export function canDelete(inv: Invoice) {
+  return inv.status === "draft"
+}
+
 export function canMarkPaid(inv: Invoice) {
   return inv.status === "sent" || inv.status === "overdue"
 }
@@ -51,11 +56,15 @@ export function InvoiceActions({
             Mark as paid
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => onDelete(invoice)}>
-          <Trash2Icon />
-          Delete
-        </DropdownMenuItem>
+        {canDelete(invoice) && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(invoice)}>
+              <Trash2Icon />
+              Delete
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
