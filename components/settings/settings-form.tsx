@@ -89,6 +89,18 @@ function currentValues(business: Business, settings: InvoiceSettings): SettingsF
   }
 }
 
+const FIELD_BY_ID: Record<string, keyof SettingsFormValues> = {
+  "s-name": "name",
+  "s-gstin": "gstin",
+  "s-address": "address",
+  "s-acc-name": "accountName",
+  "s-bank": "bankName",
+  "s-acc-no": "accountNumber",
+  "s-ifsc": "ifsc",
+  "s-upi": "upiId",
+  "s-prefix": "prefix",
+}
+
 type Setter = (f: keyof SettingsFormValues, v: string) => void
 
 const NAV: { value: SettingsTab; label: string; hint: string; icon: typeof Building2Icon }[] = [
@@ -105,6 +117,7 @@ export function SettingsForm() {
   const [values, setValues] = React.useState<SettingsFormValues>(saved)
   const [tab, setTab] = React.useState<SettingsTab>("business")
   const [submitted, setSubmitted] = React.useState(false)
+  const [touched, setTouched] = React.useState<Set<keyof SettingsFormValues>>(new Set())
   const [saving, setSaving] = React.useState(false)
   const [logoError, setLogoError] = React.useState<string>()
   const [previewOpen, setPreviewOpen] = React.useState(false)
@@ -114,7 +127,7 @@ export function SettingsForm() {
 
   const errors = validateSettings(values)
   // Errors only show once the user has tried to save; then they update live.
-  const err = (f: keyof SettingsFormValues) => (submitted ? errors[f] : undefined)
+  const err = (f: keyof SettingsFormValues) => (submitted || touched.has(f) ? errors[f] : undefined)
   const set: Setter = (f, v) => setValues((prev) => ({ ...prev, [f]: v }))
 
   // ---- Unsaved changes: browser close/refresh, and in-app links.
@@ -203,7 +216,12 @@ export function SettingsForm() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid items-start gap-5 max-md:pb-24 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_22rem]"
+      // Show a field's error as soon as the user leaves it (the form is also validated on save).
+      onBlur={(e) => {
+        const f = FIELD_BY_ID[(e.target as HTMLElement).id]
+        if (f) setTouched((t) => (t.has(f) ? t : new Set(t).add(f)))
+      }}
+      className="grid items-start gap-5 max-md:pb-28 max-md:[&_[data-slot=select-trigger]]:h-11 max-md:[&_input:not([type=file])]:h-11 max-md:[&_input]:text-base max-md:[&_textarea]:text-base lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_22rem]"
     >
       {/* Desktop: vertical nav with icons */}
       <nav aria-label="Settings sections" className="hidden flex-col gap-1 lg:flex lg:sticky lg:top-20">
@@ -232,17 +250,20 @@ export function SettingsForm() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="min-w-0">
         {/* Phones and tablets: scrollable tabs + Preview button */}
-        <div className="flex items-center gap-2 max-lg:mb-4 lg:hidden">
-          <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <TabsList className="w-max">
-              {NAV.map((n) => (
-                <TabsTrigger key={n.value} value={n.value}>
-                  <n.icon /> {n.label} {errorDot(n.value)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+        <div className="flex flex-col gap-2 max-lg:mb-4 lg:hidden">
+          <TabsList className="grid h-11 w-full grid-cols-3 rounded-full">
+            {NAV.map((n) => (
+              <TabsTrigger key={n.value} value={n.value} className="rounded-full px-1 text-[13px] sm:text-sm">
+                <n.icon className="max-sm:hidden" /> {n.label} {errorDot(n.value)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 gap-2 self-end rounded-full px-4"
+            onClick={() => setPreviewOpen(true)}
+          >
             <EyeIcon /> Preview
           </Button>
         </div>
@@ -361,8 +382,9 @@ export function SettingsForm() {
                   <Input
                     id="s-acc-no"
                     inputMode="numeric"
+                    maxLength={18}
                     value={values.accountNumber}
-                    onChange={(e) => set("accountNumber", e.target.value)}
+                    onChange={(e) => set("accountNumber", e.target.value.replace(/\D/g, "").slice(0, 18))}
                     aria-invalid={!!err("accountNumber")}
                     className="font-mono"
                     autoComplete="off"
@@ -377,7 +399,10 @@ export function SettingsForm() {
                     onChange={(e) => set("ifsc", e.target.value.toUpperCase())}
                     aria-invalid={!!err("ifsc")}
                     maxLength={11}
-                    className="font-mono"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="font-mono uppercase"
                     autoComplete="off"
                   />
                   <FieldError>{err("ifsc")}</FieldError>
@@ -391,6 +416,10 @@ export function SettingsForm() {
                   onChange={(e) => set("upiId", e.target.value)}
                   aria-invalid={!!err("upiId")}
                   placeholder="name@okhdfcbank"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   className="font-mono"
                   autoComplete="off"
                 />
@@ -532,10 +561,10 @@ export function SettingsForm() {
               Unsaved changes
             </span>
             <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={discard} disabled={saving}>
+              <Button type="button" variant="ghost" onClick={discard} disabled={saving} className="max-md:h-11 max-md:rounded-full">
                 Discard
               </Button>
-              <Button type="submit" disabled={saving} className="min-w-28">
+              <Button type="submit" disabled={saving} className="min-w-28 max-md:h-11 max-md:rounded-full">
                 {saving ? (
                   <>
                     <Loader2Icon className="animate-spin" />
@@ -619,7 +648,10 @@ function GstinField({
         onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
         aria-invalid={!!error || bad}
         maxLength={15}
-        className="font-mono"
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        className="font-mono uppercase"
         autoComplete="off"
         placeholder="29AAAPJ1234A1Z5"
       />
@@ -754,18 +786,24 @@ function LogoField({
           setDragging(false)
           readFile(e.dataTransfer.files?.[0])
         }}
+        // On phones the whole box is the button: tap to pick or change the logo.
+        onClick={(e) => {
+          if (window.matchMedia("(min-width: 768px)").matches) return
+          if ((e.target as HTMLElement).closest("button")) return
+          inputRef.current?.click()
+        }}
         className={cn(
-          "flex flex-wrap items-center gap-4 rounded-2xl border border-dashed p-4 transition-colors",
+          "flex flex-wrap items-center gap-4 rounded-2xl border border-dashed p-4 transition-colors max-md:cursor-pointer max-md:active:bg-muted/50",
           dragging ? "border-primary bg-primary/5" : "border-input"
         )}
       >
         <LogoBadge logo={logo} name={name} className="size-16 text-lg" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground max-md:hidden">
             {dragging ? "Drop to upload" : "Drag and drop an image here, or"}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11 max-md:px-4" onClick={() => inputRef.current?.click()}>
               <UploadIcon />
               {logo ? "Change logo" : "Upload logo"}
             </Button>
@@ -774,6 +812,7 @@ function LogoField({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="max-md:h-11 max-md:px-4"
                 onClick={() => {
                   onChange("")
                   onError(undefined)

@@ -7,6 +7,52 @@ import { cn } from "cn"
 
 const card = "rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5"
 
+/** Phone home: mirrors MobileHome (header, revenue card, 2x2 tiles, recent invoices). */
+export function MobileHomeSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 p-4 pb-6 md:hidden" aria-busy="true">
+      <div className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
+        <Skeleton className="h-9 w-32" />
+        <div className="flex gap-2">
+          <Skeleton className="size-11 rounded-full" />
+          <Skeleton className="size-11 rounded-full" />
+          <Skeleton className="size-11 rounded-full" />
+        </div>
+      </div>
+      <div className={cn(card, "flex flex-col gap-3 p-4")}>
+        <Skeleton className="h-4 w-36" />
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className={cn(card, "flex flex-col gap-2 p-4")}>
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-6 w-20" />
+            <Skeleton className="h-1 w-full rounded-full" />
+          </div>
+        ))}
+      </div>
+      <Skeleton className="h-6 w-40" />
+      <div className="flex gap-2">
+        {[24, 16, 20, 20].map((w, i) => (
+          <Skeleton key={i} className="h-8 rounded-full" style={{ width: w * 4 }} />
+        ))}
+      </div>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className={cn(card, "flex items-center gap-3 p-3.5")}>
+          <Skeleton className="size-10 rounded-full" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function DashboardSkeleton() {
   return (
     <div className={cn(pageContainer, "flex flex-col gap-5 py-6 pb-10 max-md:px-4")} aria-busy="true">
@@ -77,6 +123,7 @@ export function ListSkeleton({ title, rows = 8 }: { title: string; rows?: number
         <div className="flex flex-col divide-y rounded-2xl border">
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="flex items-center gap-4 p-4">
+              <Skeleton className="size-9 shrink-0 rounded-full md:hidden" />
               <Skeleton className="h-4 w-28" />
               <Skeleton className="h-4 flex-1" />
               <Skeleton className="hidden h-4 w-24 sm:block" />
@@ -137,5 +184,69 @@ export function SettingsSkeleton() {
         </div>
       </div>
     </>
+  )
+}
+
+/** Phone Clients page: header, search + Add, summary, chips and client cards. */
+export function ClientsMobileSkeleton() {
+  return (
+    <div className="md:hidden" aria-busy="true">
+      <SiteHeader title="Clients" hideSearch />
+      <div className="flex flex-col gap-4 p-4">
+        <Skeleton className="h-4 w-20" />
+        <div className="flex gap-2">
+          <Skeleton className="h-11 flex-1 rounded-full" />
+          <Skeleton className="h-11 w-24 rounded-full" />
+        </div>
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <div className="flex gap-2">
+          {[16, 24, 24].map((w, i) => (
+            <Skeleton key={i} className="h-9 rounded-full" style={{ width: w * 4 }} />
+          ))}
+        </div>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className={cn(card, "flex items-center gap-3 p-3")}>
+            <Skeleton className="size-11 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+            <Skeleton className="h-8 w-16" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Phone Invoices page: summary card, search + filter, chips and month-grouped cards. */
+export function InvoicesMobileSkeleton() {
+  return (
+    <div className="md:hidden" aria-busy="true">
+      <SiteHeader title="Invoices" showNewInvoice={false} hideSearch />
+      <div className="flex flex-col gap-4 p-4">
+        <Skeleton className="h-20 w-full rounded-2xl" />
+        <div className="flex gap-2">
+          <Skeleton className="h-11 flex-1 rounded-full" />
+          <Skeleton className="size-11 rounded-full" />
+        </div>
+        <div className="flex gap-2">
+          {[14, 22, 22, 18, 18].map((w, i) => (
+            <Skeleton key={i} className="h-11 rounded-full" style={{ width: w * 4 }} />
+          ))}
+        </div>
+        <Skeleton className="h-3 w-28" />
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className={cn(card, "flex items-center gap-3 p-3")}>
+            <Skeleton className="size-11 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+            <Skeleton className="h-5 w-16" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

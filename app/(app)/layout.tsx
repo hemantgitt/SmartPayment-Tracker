@@ -7,6 +7,7 @@ import { TopNav } from "@/components/top-nav"
 import { MobileNav } from "@/components/mobile-nav"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { UserProvider } from "@/components/user-provider"
+import { DataSync } from "@/components/data-sync"
 import { DataProvider } from "@/components/data-provider"
 import { db } from "@/lib/db"
 import { loadUserData } from "@/lib/invoice-queries"
@@ -35,11 +36,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         <TabletSidebar />
         <AppSidebar variant="inset" collapsible="icon" />
-        <SidebarInset className="max-md:pb-(--bottom-nav-height)">
+        <SidebarInset className="max-md:pb-[calc(var(--bottom-nav-height)+1rem)]">
           <TopNav />
           {children}
         </SidebarInset>
         <MobileNav />
+        <DataSync />
       </SidebarProvider>
       </DataProvider>
     </UserProvider>

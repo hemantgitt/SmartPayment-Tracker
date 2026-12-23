@@ -3,13 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { CircleCheckIcon, SearchIcon } from "lucide-react"
-import { Bar, BarChart, Cell, XAxis } from "recharts"
+import { Bar, BarChart, Cell, LabelList, XAxis } from "recharts"
 
 import { ClientAvatar } from "@/components/client-avatar"
 import { Logo } from "@/components/logo"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { LazySearchPalette } from "@/components/lazy-dialogs"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { MobileAccountMenu } from "@/components/mobile-account-menu"
 import { InvoiceStatusDot } from "@/components/invoice-status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,7 +18,7 @@ import { formatDate, formatINR } from "@/lib/format"
 import { useData } from "@/components/data-provider"
 import { getInvoiceLineItems } from "@/lib/data-helpers"
 import type { InvoiceStatus } from "@/lib/types"
-import { cn } from "@/lib/utils"
+import { cn, titleCase } from "@/lib/utils"
 
 const chartConfig = {
   collected: { label: "Collected", color: "var(--primary)" },
@@ -32,23 +32,22 @@ const filters: { value: Filter; label: string; dot?: string }[] = [
   { value: "overdue", label: "Overdue", dot: "bg-destructive" },
 ]
 
-function Tile({
+function StatusCard({
   href,
   label,
   count,
   amount,
-  share,
-  countClass,
-  barClass,
+  tone,
+  clearText,
 }: {
   href: string
   label: string
   count: number
   amount: number
-  share: number
-  countClass: string
-  barClass: string
+  tone: "warning" | "destructive"
+  clearText?: string
 }) {
+  const clear = count === 0 && !!clearText
   return (
     <Link
       href={href}
@@ -56,25 +55,38 @@ function Tile({
     >
       <Card className="h-full gap-2 [--card-spacing:--spacing(4)]">
         <CardContent className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{label}</span>
-            <span className={cn("font-semibold tabular-nums", countClass)}>
-              {count}
-            </span>
-          </div>
-          <p className="text-xl font-semibold tabular-nums">
-            {formatINR(amount)}
-          </p>
-          <div className="h-1 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn("h-full rounded-full", barClass)}
-              style={{ width: `${Math.max(share, count ? 6 : 0)}%` }}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span
+              className={cn(
+                "size-2 rounded-full",
+                clear ? "bg-success" : tone === "warning" ? "bg-warning" : "bg-destructive"
+              )}
             />
+            {label}
           </div>
+          {clear ? (
+            <p className="flex items-center gap-1.5 text-xl font-semibold text-success">
+              <CircleCheckIcon className="size-5" />
+              {clearText}
+            </p>
+          ) : (
+            <p className="text-xl font-semibold tabular-nums">{formatINR(amount)}</p>
+          )}
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {count} {count === 1 ? "invoice" : "invoices"}
+          </p>
         </CardContent>
       </Card>
     </Link>
   )
+}
+
+/** Short rupee label for the chart: 124580 -> ₹1.2L. */
+function compactINR(n: number) {
+  if (n >= 10_000_000) return `₹${+(n / 10_000_000).toFixed(1)}Cr`
+  if (n >= 100_000) return `₹${+(n / 100_000).toFixed(1)}L`
+  if (n >= 1_000) return `₹${+(n / 1_000).toFixed(1)}K`
+  return `₹${n}`
 }
 
 /** Phone home screen, modelled on the reference design. Desktop keeps the one-screen dashboard. */
@@ -84,10 +96,6 @@ export function MobileHome() {
   const months = getMonthlyData()
   const [filter, setFilter] = React.useState<Filter>("all")
   const [searchOpen, setSearchOpen] = React.useState(false)
-
-  const outstanding = s.pending.amount + s.overdue.amount
-  const billed = s.revenue.amount + outstanding || 1
-  const share = (n: number) => Math.round((n / billed) * 100)
 
   const recent = invoices
     .filter((i) => i.status !== "draft")
@@ -100,15 +108,11 @@ export function MobileHome() {
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-6 md:hidden">
-      <header className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 -mx-4 -mt-4 flex items-center justify-between border-b bg-background/90 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 backdrop-blur">
         <h1>
           <Logo markClassName="size-9" textClassName="text-2xl" />
         </h1>
         <div className="flex gap-2">
-          <ThemeToggle
-            variant="outline"
-            className="size-11 rounded-full bg-card"
-          />
           <Button
             variant="outline"
             size="icon"
@@ -120,6 +124,7 @@ export function MobileHome() {
           </Button>
           <LazySearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
           <NotificationsBell className="size-11 rounded-full border bg-card" />
+          <MobileAccountMenu className="size-11" />
         </div>
       </header>
 
@@ -135,11 +140,11 @@ export function MobileHome() {
           </p>
           <ChartContainer
             config={chartConfig}
-            className="aspect-auto h-24 w-full"
+            className="aspect-auto h-28 w-full"
           >
             <BarChart
               data={months}
-              margin={{ top: 4, right: 0, left: 0, bottom: 0 }}
+              margin={{ top: 18, right: 0, left: 0, bottom: 0 }}
             >
               <XAxis
                 dataKey="month"
@@ -150,15 +155,40 @@ export function MobileHome() {
               <Bar
                 dataKey="collected"
                 radius={6}
-                minPointSize={6}
+                minPointSize={4}
                 isAnimationActive={false}
               >
                 {months.map((m, i) => (
                   <Cell
-                    key={m.month}
-                    fill={`var(--chart-${Math.min(5, Math.max(1, Math.ceil(((i + 1) / months.length) * 5)))})`}
+                    key={m.month + i}
+                    fill={m.collected > 0 ? "var(--primary)" : "var(--muted-foreground)"}
+                    fillOpacity={m.collected > 0 ? 1 : 0.2}
                   />
                 ))}
+                <LabelList
+                  dataKey="collected"
+                  position="top"
+                  content={(props) => {
+                    const { x, y, width, value, index } = props as {
+                      x: number
+                      y: number
+                      width: number
+                      value: number
+                      index: number
+                    }
+                    if (index !== months.length - 1) return null
+                    return (
+                      <text
+                        x={Number(x) + Number(width) / 2}
+                        y={Number(y) - 6}
+                        textAnchor="middle"
+                        className="fill-foreground text-[11px] font-semibold"
+                      >
+                        {compactINR(Number(value))}
+                      </text>
+                    )
+                  }}
+                />
               </Bar>
             </BarChart>
           </ChartContainer>
@@ -166,41 +196,20 @@ export function MobileHome() {
       </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <Tile
-          href="/dashboard/invoices?status=unpaid"
-          label="Total outstanding"
-          count={s.pending.count + s.overdue.count}
-          amount={outstanding}
-          share={share(outstanding)}
-          countClass="text-primary"
-          barClass="bg-primary"
-        />
-        <Tile
-          href="/dashboard/invoices?status=paid"
-          label="Paid"
-          count={s.revenue.count}
-          amount={s.revenue.amount}
-          share={share(s.revenue.amount)}
-          countClass="text-success"
-          barClass="bg-success"
-        />
-        <Tile
+        <StatusCard
           href="/dashboard/invoices?status=sent"
           label="Pending"
           count={s.pending.count}
           amount={s.pending.amount}
-          share={share(s.pending.amount)}
-          countClass="text-warning"
-          barClass="bg-warning"
+          tone="warning"
         />
-        <Tile
+        <StatusCard
           href="/dashboard/invoices?status=overdue"
           label="Overdue"
           count={s.overdue.count}
           amount={s.overdue.amount}
-          share={share(s.overdue.amount)}
-          countClass="text-destructive"
-          barClass="bg-destructive"
+          tone="destructive"
+          clearText="All clear"
         />
       </div>
 
@@ -249,12 +258,12 @@ export function MobileHome() {
               >
                 <Card className="[--card-spacing:--spacing(3.5)]">
                   <CardContent className="flex items-center gap-3">
-                    <ClientAvatar name={getClientName(inv.clientId)} />
+                    <ClientAvatar name={titleCase(getClientName(inv.clientId))} />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="flex min-w-0 items-baseline gap-1.5">
                           <span className="truncate font-semibold">
-                            {getClientName(inv.clientId)}
+                            {titleCase(getClientName(inv.clientId))}
                           </span>
                           <span className="shrink-0 text-xs text-muted-foreground">
                             #{inv.id.slice(-4)}

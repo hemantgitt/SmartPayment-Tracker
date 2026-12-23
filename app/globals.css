@@ -59,7 +59,7 @@
  */
 :root {
     /* floating bar + gap + home-indicator inset; used by the mobile nav and sticky save bars. */
-    --bottom-nav-height: calc(5.25rem + env(safe-area-inset-bottom));
+    --bottom-nav-height: calc(4rem + env(safe-area-inset-bottom));
 
     /* Surfaces: soft grey page, white cards on top (reference: #eeeff1 / #fff). */
     --background: oklch(0.962 0.003 270);

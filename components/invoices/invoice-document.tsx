@@ -77,6 +77,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 }
 
 function dueLine(status: InvoiceStatus, dueDate: string, paidDate?: string) {
+  if (status === "draft") return "Draft" // a draft has no countdown yet
   if (status === "paid")
     return paidDate ? `Paid on ${formatDate(paidDate)}` : "Paid"
   if (!dueDate) return null
@@ -124,7 +125,7 @@ export function InvoiceDocument({
       <div className="h-1.5 bg-primary" />
       <div className="flex flex-col gap-6 p-6 @lg/invoice:p-10">
         {/* Header */}
-        <header className="flex flex-wrap items-start justify-between gap-4">
+        <header className="flex flex-col items-start gap-4 @lg/invoice:flex-row @lg/invoice:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             {business.logo && (
               // Data URL from the settings upload, so next/image has nothing to optimise.
@@ -148,7 +149,7 @@ export function InvoiceDocument({
               )}
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1 text-right">
+          <div className="flex flex-col items-start gap-1 text-left @lg/invoice:items-end @lg/invoice:text-right">
             <p className="text-xl font-bold tracking-[0.12em] text-primary uppercase">
               Tax invoice
             </p>
@@ -339,7 +340,7 @@ export function InvoiceDocument({
 
         {/* Payment */}
         <section className="grid gap-5 rounded-xl bg-muted p-5 break-inside-avoid @lg/invoice:grid-cols-[auto_1fr_1fr]">
-          {business.upiId && status !== "paid" && (
+          {business.upiId && status !== "paid" && totals.totalPaise > 0 && (
             <div className="flex flex-col items-center gap-1.5">
               <div className="rounded-lg bg-white p-2 ring-1 ring-black/5">
                 <QRCodeSVG
@@ -390,7 +391,7 @@ export function InvoiceDocument({
           </div>
         )}
 
-        <footer className="flex items-end justify-between gap-6 pt-6 break-inside-avoid">
+        <footer className="flex items-end justify-between gap-6 pt-6 pb-2 break-inside-avoid">
           <p className="max-w-xs text-xs text-muted-foreground">
             Thank you for your business.
           </p>

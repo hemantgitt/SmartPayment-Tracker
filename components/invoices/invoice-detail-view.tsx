@@ -59,6 +59,14 @@ export function InvoiceDetailView({ id }: { id: string }) {
   const [confirmingDelete, setConfirmingDelete] = React.useState(false)
 
   const invoice = getInvoice(id)
+
+  // "PDF" in a list opens here with ?print=1: bring up the print dialog (Save as PDF) once the page has drawn.
+  React.useEffect(() => {
+    if (!invoice || new URLSearchParams(window.location.search).get("print") !== "1") return
+    const t = window.setTimeout(() => window.print(), 600)
+    return () => window.clearTimeout(t)
+  }, [invoice])
+
   if (!invoice) return NOT_FOUND
 
   const client = getClient(invoice.clientId)

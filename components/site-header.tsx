@@ -11,11 +11,17 @@ export function SiteHeader({
   title,
   showNewInvoice = true,
   backHref,
+  hideSearch,
+  hideBell,
 }: {
   title: string
   showNewInvoice?: boolean
   /** Phones: show a back arrow to this page (sub-pages like New invoice). */
   backHref?: string
+  /** Phones: drop the header search icon (the page has its own search). */
+  hideSearch?: boolean
+  /** Phones: drop the notifications bell. */
+  hideBell?: boolean
 }) {
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height) max-md:sticky max-md:top-0 max-md:z-30 max-md:h-[calc(3rem+env(safe-area-inset-top))] max-md:bg-background/90 max-md:pt-[env(safe-area-inset-top)] max-md:backdrop-blur xl:border-b-0 print:hidden">
@@ -42,8 +48,8 @@ export function SiteHeader({
           {title}
         </h1>
         <div className="ml-auto flex items-center gap-2 xl:hidden">
-          <ThemeToggle className="max-md:size-9 max-md:rounded-full max-md:border max-md:bg-card" />
-          <MobileHeaderActions />
+          <ThemeToggle className="max-md:hidden" />
+          <MobileHeaderActions hideSearch={hideSearch} hideBell={hideBell} />
         </div>
         {showNewInvoice && (
           <Link

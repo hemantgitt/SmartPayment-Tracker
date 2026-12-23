@@ -1,9 +1,12 @@
-import { DashboardSkeleton } from "@/components/skeletons"
+import { DashboardSkeleton, MobileHomeSkeleton } from "@/components/skeletons"
 
 export default function Loading() {
   return (
-    <div className="@container/main">
-      <DashboardSkeleton />
-    </div>
+    <>
+      <MobileHomeSkeleton />
+      <div className="@container/main max-md:hidden">
+        <DashboardSkeleton />
+      </div>
+    </>
   )
 }

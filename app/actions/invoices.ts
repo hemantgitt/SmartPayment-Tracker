@@ -30,8 +30,8 @@ function refresh() {
 }
 
 /** Validates the form on the server too, and works out the payable total from the line items. */
-async function prepare(uid: string, values: InvoiceFormValues) {
-  const errors = validateInvoice(values)
+async function prepare(uid: string, values: InvoiceFormValues, strict: boolean) {
+  const errors = validateInvoice(values, strict)
   if (hasErrors(errors)) return { error: "Fix the highlighted fields to continue.", data: null, lineItems: null } as const
   const client = await db.client.findFirst({ where: { id: values.clientId, userId: uid } })
   if (!client) return { error: "Select a client.", data: null, lineItems: null } as const
@@ -86,7 +86,7 @@ export async function createInvoiceAction(
 ): Promise<InvoiceResult<{ number: string }>> {
   const uid = await userId()
   if (!uid) return SIGNED_OUT
-  const prepared = await prepare(uid, values)
+  const prepared = await prepare(uid, values, status === "sent")
   if (!prepared.data) return { ok: false, error: prepared.error ?? "Invalid invoice." }
 
   // Two saves at the same moment can pick the same number; the unique index rejects one, so try again.
@@ -124,7 +124,8 @@ export async function updateInvoiceAction(
   const existing = await db.invoice.findUnique({ where: { userId_number: { userId: uid, number } } })
   if (!existing) return { ok: false, error: "Invoice not found." }
   if (existing.status === "paid") return { ok: false, error: "Paid invoices can't be edited." }
-  const prepared = await prepare(uid, values)
+  // Only a draft that stays a draft may be incomplete.
+  const prepared = await prepare(uid, values, sendNow || existing.status !== "draft")
   if (!prepared.data) return { ok: false, error: prepared.error ?? "Invalid invoice." }
 
   const sent = sendNow && existing.status === "draft"
