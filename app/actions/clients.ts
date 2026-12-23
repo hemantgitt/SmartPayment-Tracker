@@ -36,8 +36,7 @@ export async function createClientAction(input: ClientFormValues): Promise<Clien
 
   try {
     await db.client.create({ data: { userId, ...data } })
-    revalidatePath("/dashboard/clients")
-    revalidatePath("/")
+    revalidatePath("/", "layout") // the clients list lives in the app layout, shared by every page
     return { ok: true }
   } catch (e) {
     console.error("[clients] create failed:", e)
@@ -59,8 +58,7 @@ export async function updateClientAction(
     // userId in the filter: nobody can edit another user's client.
     const { count } = await db.client.updateMany({ where: { id, userId }, data })
     if (count === 0) return { ok: false, error: "Client not found." }
-    revalidatePath("/dashboard/clients")
-    revalidatePath("/")
+    revalidatePath("/", "layout") // the clients list lives in the app layout, shared by every page
     return { ok: true }
   } catch (e) {
     console.error("[clients] update failed:", e)
@@ -82,8 +80,7 @@ export async function deleteClientAction(id: string): Promise<ClientResult> {
         error: `This client has ${invoices} invoice${invoices === 1 ? "" : "s"}, so it can't be deleted.`,
       }
     await db.client.delete({ where: { id } })
-    revalidatePath("/dashboard/clients")
-    revalidatePath("/")
+    revalidatePath("/", "layout") // the clients list lives in the app layout, shared by every page
     return { ok: true }
   } catch (e) {
     console.error("[clients] delete failed:", e)

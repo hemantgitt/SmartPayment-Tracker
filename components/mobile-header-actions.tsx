@@ -4,7 +4,7 @@ import * as React from "react"
 import { SearchIcon } from "lucide-react"
 
 import { NotificationsBell } from "@/components/notifications-bell"
-import { SearchPalette } from "@/components/top-nav"
+import { LazySearchPalette } from "@/components/lazy-dialogs"
 import { Button } from "@/components/ui/button"
 
 const circle = "size-9 rounded-full border bg-card hover:bg-card/70"
@@ -23,7 +23,7 @@ export function MobileHeaderActions() {
       >
         <SearchIcon />
       </Button>
-      <SearchPalette open={open} onOpenChange={setOpen} />
+      <LazySearchPalette open={open} onOpenChange={setOpen} />
       <NotificationsBell className={circle} />
     </div>
   )
