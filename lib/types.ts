@@ -1,5 +1,4 @@
-// Shared types and the business/invoice-settings placeholders (Settings is not in the database yet).
-// Clients and invoices come from the database: see lib/invoice-queries.ts and lib/data-helpers.ts.
+// Shared types. Everything here is stored in the database; see lib/invoice-queries.ts and lib/data-helpers.ts.
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue"
 
@@ -72,40 +71,11 @@ export type Business = {
   upiId: string
 }
 
-export const business: Business = {
-  name: "Northwind Studio",
-  logo: "",
-  email: "hello@northwindstudio.example",
-  phone: "9845012345",
-  address: "42, 5th Cross, Indiranagar, Bengaluru, Karnataka 560038",
-  gstin: "29AAAPJ1234A1Z5",
-  state: "Karnataka",
-  bank: {
-    accountName: "Northwind Studio",
-    bankName: "Sample Bank, Indiranagar branch",
-    accountNumber: "100200300400",
-    ifsc: "SAMP0001234",
-  },
-  upiId: "northwind@sampleupi",
-}
-
-/** Defaults applied when creating a new invoice. */
-export const invoiceSettings = {
+/** Invoice defaults from Settings (Invoice tab). */
+export type InvoiceSettings = {
   /** Invoice numbers look like <prefix>-<year>-<4 digits>. */
-  prefix: "INV",
-  dueDays: 15,
-  defaultGst: 18,
-  notes: "",
-}
-
-export type InvoiceSettings = typeof invoiceSettings
-
-export function updateBusiness(patch: Partial<Omit<Business, "bank">> & { bank?: Partial<Business["bank"]> }) {
-  const { bank, ...rest } = patch
-  Object.assign(business, rest)
-  if (bank) Object.assign(business.bank, bank)
-}
-
-export function updateInvoiceSettings(patch: Partial<InvoiceSettings>) {
-  Object.assign(invoiceSettings, patch)
+  prefix: string
+  dueDays: number
+  defaultGst: number
+  notes: string
 }

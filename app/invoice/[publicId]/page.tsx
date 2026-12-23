@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 
 import { PublicInvoiceView } from "@/components/invoices/public-invoice-view"
 import { db } from "@/lib/db"
-import { invoiceInclude, toUiInvoice } from "@/lib/invoice-queries"
+import { invoiceInclude, toUiBusiness, toUiInvoice } from "@/lib/invoice-queries"
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -21,6 +21,7 @@ export default async function PublicInvoicePage({
     include: {
       ...invoiceInclude,
       client: { select: { id: true, name: true, email: true, phone: true, gstin: true, state: true } },
+      user: { select: { name: true, email: true, phone: true, business: true } },
     },
   })
   const found = row && row.status !== "draft" ? row : null
@@ -29,6 +30,7 @@ export default async function PublicInvoicePage({
       <PublicInvoiceView
         invoice={found ? toUiInvoice(found) : null}
         client={found?.client}
+        business={found ? toUiBusiness(found.user.business, found.user).business : null}
       />
     </main>
   )

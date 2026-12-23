@@ -9,7 +9,7 @@ import { daysFromToday } from "@/components/dashboard/shared"
 import { InvoiceStatusPill } from "@/components/invoice-status-badge"
 import { formatDate, formatPaise, amountInWords } from "@/lib/format"
 import type { InvoiceTotals, LineItemInput } from "@/lib/invoice-calc"
-import { business, type Client, type InvoiceStatus } from "@/lib/mock-data"
+import type { Business, Client, InvoiceStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 export type DocumentItem = LineItemInput & {
@@ -19,6 +19,8 @@ export type DocumentItem = LineItemInput & {
 }
 
 export type InvoiceDocumentProps = {
+  /** Whose invoice it is: the name, logo, GSTIN, bank and UPI details shown on it. */
+  business: Business
   number: string
   status: InvoiceStatus
   issueDate: string
@@ -36,7 +38,11 @@ export type InvoiceDocumentProps = {
 }
 
 /** UPI deep link / QR payload with the exact amount. */
-export function upiLink(number: string, totalPaise: number) {
+export function upiLink(
+  business: Pick<Business, "upiId" | "name">,
+  number: string,
+  totalPaise: number
+) {
   const q = new URLSearchParams({
     pa: business.upiId,
     pn: business.name,
@@ -86,6 +92,7 @@ function dueLine(status: InvoiceStatus, dueDate: string, paidDate?: string) {
  * palette is scoped to .invoice-paper in globals.css), also in dark mode.
  */
 export function InvoiceDocument({
+  business,
   number,
   status,
   issueDate,
@@ -132,11 +139,13 @@ export function InvoiceDocument({
               <p className="text-lg font-semibold">{business.name}</p>
               <p className="max-w-xs text-muted-foreground">{business.address}</p>
               <p className="text-muted-foreground">
-                {business.email} · {business.phone}
+                {[business.email, business.phone].filter(Boolean).join(" · ")}
               </p>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                GSTIN {business.gstin}
-              </p>
+              {business.gstin && (
+                <p className="mt-1 font-mono text-xs text-muted-foreground">
+                  GSTIN {business.gstin}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 text-right">
@@ -334,7 +343,7 @@ export function InvoiceDocument({
             <div className="flex flex-col items-center gap-1.5">
               <div className="rounded-lg bg-white p-2 ring-1 ring-black/5">
                 <QRCodeSVG
-                  value={upiLink(number, totals.totalPaise)}
+                  value={upiLink(business, number, totals.totalPaise)}
                   size={104}
                   level="M"
                   fgColor="#18181B"

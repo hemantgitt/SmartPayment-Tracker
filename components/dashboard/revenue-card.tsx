@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { card, Delta } from "@/components/dashboard/shared"
 import {
@@ -12,10 +12,10 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatINR, formatINRCompact } from "@/lib/format"
 import { useData } from "@/components/data-provider"
-import type { Invoice } from "@/lib/mock-data"
+import type { Invoice } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type Period = "6M" | "1Y"
+type Period = "1M" | "6M" | "1Y"
 type Point = {
   label: string
   full: string
@@ -50,6 +50,29 @@ function lastMonths(n: number, invoices: Invoice[], today: string): Point[] {
   })
 }
 
+/** This month in 6 buckets of 5 days (1–5, 6–10 … 26–end), so a 30-day month is 6 × 5. */
+function dayBuckets(invoices: Invoice[], today: string): Point[] {
+  const [y, m] = today.split("-").map(Number)
+  const key = `${y}-${String(m).padStart(2, "0")}`
+  const lastDay = new Date(y, m, 0).getDate()
+  const month = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" })
+  return Array.from({ length: 6 }, (_, k) => {
+    const from = k * 5 + 1
+    const to = k === 5 ? lastDay : from + 4
+    const inRange = invoices.filter((i) => {
+      if (i.status === "draft" || !i.issueDate.startsWith(key)) return false
+      const day = Number(i.issueDate.slice(8, 10))
+      return day >= from && day <= to
+    })
+    return {
+      label: `${from}–${to}`,
+      full: `${from}–${to} ${month}`,
+      value: inRange.filter((i) => i.status === "paid").reduce((t, i) => t + i.amount, 0),
+      count: inRange.length,
+    }
+  })
+}
+
 /** Round axis: 4 even steps up to a "nice" maximum (1, 2, 2.5, 5 × 10ⁿ). */
 function niceAxis(max: number) {
   if (max <= 0) return { top: 4, ticks: [0, 1, 2, 3, 4].map((t) => t * 1000) }
@@ -57,31 +80,6 @@ function niceAxis(max: number) {
   const pow = 10 ** Math.floor(Math.log10(raw))
   const step = [1, 2, 2.5, 5, 10].map((f) => f * pow).find((s) => s >= raw)!
   return { top: step * 4, ticks: [0, 1, 2, 3, 4].map((t) => t * step) }
-}
-
-/** Always-visible "₹0" marker on months with nothing collected. */
-function ZeroDot(props: { cx?: number; cy?: number; payload?: Point }) {
-  const { cx, cy, payload } = props
-  if (cx == null || cy == null || !payload || payload.value !== 0) return <g />
-  return (
-    <g>
-      <circle
-        cx={cx}
-        cy={cy}
-        r={3.5}
-        className="fill-background stroke-primary"
-        strokeWidth={2}
-      />
-      <text
-        x={cx}
-        y={cy - 10}
-        textAnchor="middle"
-        className="fill-muted-foreground text-xs"
-      >
-        ₹0
-      </text>
-    </g>
-  )
 }
 
 function RevenueTooltip({
@@ -108,15 +106,18 @@ function RevenueTooltip({
 
 export function RevenueCard({ className }: { className?: string }) {
   const [period, setPeriod] = React.useState<Period>("6M")
-  const gradId = React.useId().replace(/:/g, "")
   const { invoices, today } = useData()
-  const data = lastMonths(period === "6M" ? 6 : 12, invoices, today)
+  const data =
+    period === "1M"
+      ? dayBuckets(invoices, today)
+      : lastMonths(period === "6M" ? 6 : 12, invoices, today)
   const total = data.reduce((t, d) => t + d.value, 0)
   const { top, ticks } = niceAxis(Math.max(...data.map((d) => d.value)))
 
   // This month vs last month. Nothing to compare (no previous collections) → no badge.
-  const cur = data[data.length - 1].value
-  const prev = data[data.length - 2]?.value ?? 0
+  const months = lastMonths(2, invoices, today)
+  const cur = months[1].value
+  const prev = months[0].value
   const pct = prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null
 
   return (
@@ -130,7 +131,7 @@ export function RevenueCard({ className }: { className?: string }) {
           aria-label="Revenue period"
           className="gap-0.5 rounded-full bg-muted p-0.5"
         >
-          {(["6M", "1Y"] as const).map((p) => (
+          {(["1M", "6M", "1Y"] as const).map((p) => (
             <ToggleGroupItem
               key={p}
               value={p}
@@ -157,20 +158,14 @@ export function RevenueCard({ className }: { className?: string }) {
         config={chartConfig}
         className="mt-4 aspect-auto h-60 min-h-60 w-full flex-1"
       >
-        <AreaChart data={data} margin={{ left: 0, right: 12, top: 24 }}>
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
+        <BarChart data={data} margin={{ left: 0, right: 4, top: 24 }}>
           <CartesianGrid vertical={false} strokeDasharray="4 4" />
           <XAxis
             dataKey="label"
             tickLine={false}
             axisLine={false}
             interval={0}
-            padding={{ left: 12, right: 12 }}
+            tickMargin={8}
           />
           <YAxis
             tickLine={false}
@@ -181,25 +176,18 @@ export function RevenueCard({ className }: { className?: string }) {
             tickFormatter={formatINRCompact}
           />
           <ChartTooltip
-            cursor={{ stroke: "var(--primary)", strokeOpacity: 0.25 }}
+            cursor={{ fill: "var(--muted)", opacity: 0.5 }}
             content={<RevenueTooltip />}
           />
-          <Area
-            type="monotone"
+          <Bar
             dataKey="value"
-            stroke="var(--primary)"
-            strokeWidth={2.5}
-            fill={`url(#${gradId})`}
-            dot={<ZeroDot />}
-            activeDot={{
-              r: 5,
-              strokeWidth: 2,
-              stroke: "var(--background)",
-              fill: "var(--primary)",
-            }}
+            fill="var(--primary)"
+            radius={[8, 8, 0, 0]}
+            maxBarSize={period === "1Y" ? 28 : 48}
+            minPointSize={4}
             isAnimationActive={false}
           />
-        </AreaChart>
+        </BarChart>
       </ChartContainer>
     </section>
   )

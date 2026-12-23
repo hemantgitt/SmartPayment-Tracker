@@ -3,7 +3,7 @@
 import { ArrowDownRightIcon, ArrowUpRightIcon } from "lucide-react"
 
 import { formatINR } from "@/lib/format"
-import type { Client, Invoice } from "@/lib/mock-data"
+import type { Client, Invoice } from "@/lib/types"
 import { todayISO } from "@/lib/today"
 import { cn } from "@/lib/utils"
 

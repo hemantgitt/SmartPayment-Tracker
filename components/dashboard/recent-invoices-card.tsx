@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/tooltip"
 import { formatINR } from "@/lib/format"
 import { useData } from "@/components/data-provider"
-import type { Invoice, InvoiceStatus } from "@/lib/mock-data"
+import type { Invoice, InvoiceStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type Filter = "all" | "paid" | "sent" | "overdue"

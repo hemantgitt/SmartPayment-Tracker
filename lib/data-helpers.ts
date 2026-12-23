@@ -1,13 +1,13 @@
 import { calculateInvoice } from "./invoice-calc"
 import { todayISO } from "./today"
-import {
-  business,
-  invoiceSettings,
-  type Client,
-  type Invoice,
-  type InvoiceLineItem,
-  type InvoiceStatus,
-} from "./mock-data"
+import type {
+  Business,
+  Client,
+  Invoice,
+  InvoiceLineItem,
+  InvoiceSettings,
+  InvoiceStatus,
+} from "./types"
 
 // Pure lookups and totals over the signed-in user's own invoices and clients (loaded from the database).
 
@@ -19,7 +19,8 @@ const dayDiff = (fromISO: string, toISO: string) =>
   )
 
 /** Same state as the business -> CGST + SGST, otherwise IGST. */
-export const isIntraState = (client: Pick<Client, "state">) => client.state === business.state
+export const isIntraState = (client: Pick<Client, "state">, business: Pick<Business, "state">) =>
+  client.state === business.state
 
 /** Line items to show for an invoice (older invoices without items show one line that adds up to the total). */
 export function getInvoiceLineItems(inv: Invoice): InvoiceLineItem[] {
@@ -36,11 +37,17 @@ export function getInvoiceLineItems(inv: Invoice): InvoiceLineItem[] {
 }
 
 /** Total payable (paise) for an invoice, using the CGST/SGST vs IGST rule for its client. */
-export function invoiceTotalPaise(inv: Invoice, client: Client | undefined) {
-  return calculateInvoice(getInvoiceLineItems(inv), client ? isIntraState(client) : false).totalPaise
+export function invoiceTotalPaise(inv: Invoice, client: Client | undefined, business: Pick<Business, "state">) {
+  return calculateInvoice(getInvoiceLineItems(inv), client ? isIntraState(client, business) : false).totalPaise
 }
 
-export function makeHelpers(invoices: Invoice[], clients: Client[], today = todayISO()) {
+export function makeHelpers(
+  invoices: Invoice[],
+  clients: Client[],
+  business: Business,
+  settings: InvoiceSettings,
+  today = todayISO()
+) {
   const sum = (list: Invoice[]) => list.reduce((t, i) => t + i.amount, 0)
   const byStatus = (s: InvoiceStatus) => invoices.filter((i) => i.status === s)
 
@@ -51,7 +58,7 @@ export function makeHelpers(invoices: Invoice[], clients: Client[], today = toda
 
   /** Next free number in the <prefix>-<year>-<4 digits> sequence (the server re-checks when saving). */
   function getNextInvoiceNumber(year = Number(today.slice(0, 4))) {
-    const prefix = `${invoiceSettings.prefix}-${year}-`
+    const prefix = `${settings.prefix}-${year}-`
     const last = invoices
       .filter((i) => i.id.startsWith(prefix))
       .reduce((max, i) => Math.max(max, Number(i.id.slice(prefix.length)) || 0), 0)
@@ -89,6 +96,9 @@ export function makeHelpers(invoices: Invoice[], clients: Client[], today = toda
     today,
     invoices,
     clients,
+    business,
+    settings,
+    isIntraState: (client: Pick<Client, "state">) => isIntraState(client, business),
     getClient,
     getClientName,
     getInvoice,

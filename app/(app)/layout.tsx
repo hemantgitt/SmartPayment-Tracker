@@ -20,11 +20,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     select: { id: true, name: true, email: true, phone: true, image: true },
   })
   if (!user) redirect("/login") // account was deleted but the cookie is still valid
-  const { clients, invoices } = await loadUserData(user.id)
+  const { clients, invoices, business, settings } = await loadUserData(user.id)
 
   return (
     <UserProvider user={user}>
-      <DataProvider clients={clients} invoices={invoices}>
+      <DataProvider clients={clients} invoices={invoices} business={business} settings={settings}>
       <SidebarProvider
         style={
           {
