@@ -51,9 +51,8 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
       setFormError(res.error)
       return
     }
-    toast.success("Account created")
-    router.push("/")
-    router.refresh()
+    toast.success("Account created", { description: "Log in with your new email and password." })
+    router.push(`/login?created=1&email=${encodeURIComponent(input.email.trim())}`)
   }
 
   return (

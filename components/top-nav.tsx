@@ -4,13 +4,10 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
-  FileTextIcon,
-  LayoutDashboardIcon,
   LogOutIcon,
   SearchIcon,
   Settings2Icon,
   UserRoundIcon,
-  UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,15 +15,6 @@ import { logoutAction } from "@/app/actions/auth"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,110 +26,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
 import { LogoMark } from "@/components/logo"
-import { ProfileDialog } from "@/components/profile-dialog"
+import { LazyProfileDialog, LazySearchPalette } from "@/components/lazy-dialogs"
+import { navLinks, pageContainer } from "@/components/nav-links"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { useData } from "@/components/data-provider"
 import { useUser } from "@/components/user-provider"
 import { cn, initialsOf } from "@/lib/utils"
 
-/** Shared page width + side padding: header, page title and cards all use this. */
-export const pageContainer = "mx-auto w-full max-w-[1400px] px-6"
+export { pageContainer }
 
-const links = [
-  {
-    title: "Dashboard",
-    href: "/",
-    icon: LayoutDashboardIcon,
-    match: (p: string) => p === "/",
-  },
-  {
-    title: "Invoices",
-    href: "/dashboard/invoices",
-    icon: FileTextIcon,
-    match: (p: string) => p.startsWith("/dashboard/invoices"),
-  },
-  {
-    title: "Clients",
-    href: "/dashboard/clients",
-    icon: UsersIcon,
-    match: (p: string) => p.startsWith("/dashboard/clients"),
-  },
-]
-
-export function SearchPalette({
-  open,
-  onOpenChange,
-}: {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-}) {
-  const router = useRouter()
-  const { clients, invoices, getClientName } = useData()
-  const go = (href: string) => {
-    onOpenChange(false)
-    router.push(href)
-  }
-  return (
-    <CommandDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Search"
-      description="Jump to a page, client or invoice"
-    >
-      <Command>
-        <CommandInput placeholder="Search pages, clients, invoices…" />
-        <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          <CommandGroup heading="Pages">
-            {[
-              ...links,
-              {
-                title: "Settings",
-                href: "/dashboard/settings",
-                icon: Settings2Icon,
-              },
-            ].map((l) => (
-              <CommandItem
-                key={l.href}
-                value={`page ${l.title}`}
-                onSelect={() => go(l.href)}
-              >
-                <l.icon /> {l.title}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Clients">
-            {clients.map((c) => (
-              <CommandItem
-                key={c.id}
-                value={`client ${c.name} ${c.email}`}
-                onSelect={() => go("/dashboard/clients")}
-              >
-                <UsersIcon /> {c.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-          <CommandGroup heading="Invoices">
-            {invoices.map((inv) => (
-              <CommandItem
-                key={inv.id}
-                value={`invoice ${inv.id} ${getClientName(inv.clientId)}`}
-                onSelect={() => go(`/dashboard/invoices/${inv.id}`)}
-              >
-                <FileTextIcon />
-                <span>{inv.id}</span>
-                <span className="text-muted-foreground">
-                  {getClientName(inv.clientId)}
-                </span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </CommandList>
-      </Command>
-    </CommandDialog>
-  )
-}
 
 /** Desktop (1200px+) top bar. Below that, the sidebar rail / mobile nav are used. */
 export function TopNav() {
@@ -181,7 +74,7 @@ export function TopNav() {
           aria-label="Main"
           className="mx-auto inline-flex items-center gap-1 rounded-full bg-muted p-1 ring-1 ring-foreground/5"
         >
-          {links.map((l) => {
+          {navLinks.map((l) => {
             const active = l.match(pathname)
             return (
               <Link
@@ -212,7 +105,7 @@ export function TopNav() {
             <span className="flex-1 text-left font-normal">Search…</span>
             <Kbd>{mac ? "⌘" : "Ctrl"} K</Kbd>
           </Button>
-          <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
+          <LazySearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
 
           <ThemeToggle variant="ghost" />
 
@@ -265,7 +158,7 @@ export function TopNav() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <ProfileDialog
+          <LazyProfileDialog
             open={profileOpen}
             onOpenChange={setProfileOpen}
             onSaved={() => setVersion((v) => v + 1)}

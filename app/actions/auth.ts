@@ -47,7 +47,7 @@ export async function signupAction(raw: {
         business: { create: { name: `${name}'s business`, email } },
       },
     })
-    await signIn("credentials", { email, password, redirect: false })
+    // No automatic sign-in: the user lands on the login page and signs in with the new credentials.
     return { ok: true }
   } catch (e) {
     console.error("[auth] signup failed:", e)

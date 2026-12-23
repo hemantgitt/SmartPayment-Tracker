@@ -8,7 +8,7 @@ import { Bar, BarChart, Cell, XAxis } from "recharts"
 import { ClientAvatar } from "@/components/client-avatar"
 import { Logo } from "@/components/logo"
 import { NotificationsBell } from "@/components/notifications-bell"
-import { SearchPalette } from "@/components/top-nav"
+import { LazySearchPalette } from "@/components/lazy-dialogs"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { InvoiceStatusDot } from "@/components/invoice-status-badge"
 import { Button } from "@/components/ui/button"
@@ -118,7 +118,7 @@ export function MobileHome() {
           >
             <SearchIcon />
           </Button>
-          <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
+          <LazySearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
           <NotificationsBell className="size-11 rounded-full border bg-card" />
         </div>
       </header>

@@ -39,7 +39,23 @@ import {
   getAttention,
   remindOnWhatsApp,
 } from "@/components/dashboard/shared"
-import { RevenueCard } from "@/components/dashboard/revenue-card"
+import dynamic from "next/dynamic"
+
+import { Skeleton } from "@/components/ui/skeleton"
+
+// The chart library is the heaviest part of this page, so it loads as its own chunk and the rest shows first.
+const RevenueCard = dynamic(
+  () => import("@/components/dashboard/revenue-card").then((m) => m.RevenueCard),
+  {
+    loading: () => (
+      <section className={cn(card, "flex flex-1 flex-col gap-4")}>
+        <Skeleton className="h-6 w-36" />
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-60 w-full" />
+      </section>
+    ),
+  }
+)
 import { RecentInvoicesCard } from "@/components/dashboard/recent-invoices-card"
 
 /* ---------- Numbers come from the signed-in user's invoices in the database ---------- */

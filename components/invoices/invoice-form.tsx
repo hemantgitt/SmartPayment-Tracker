@@ -16,6 +16,7 @@ import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -579,6 +580,9 @@ function LineItemRow({
           placeholder="998314"
           autoComplete="off"
         />
+        <FieldDescription>
+          HSN code for goods, SAC code for services. Ask your CA if unsure.
+        </FieldDescription>
       </Field>
 
       <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">

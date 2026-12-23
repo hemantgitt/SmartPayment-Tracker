@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import { PlusIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -50,6 +49,7 @@ import {
   deleteClientAction,
   updateClientAction,
 } from "@/app/actions/clients"
+import { useData } from "@/components/data-provider"
 import type { Client } from "@/lib/types"
 
 function Pending({ amount }: { amount: number }) {
@@ -62,16 +62,18 @@ function Pending({ amount }: { amount: number }) {
   )
 }
 
-export function ClientsView({
-  clients: list,
-  pending,
-}: {
-  clients: Client[]
-  /** clientId -> unpaid rupees */
-  pending: Record<string, number>
-}) {
-  const router = useRouter()
+export function ClientsView() {
+  // Clients and invoices are already loaded by the app layout, so this page needs no database round trip.
+  const { clients: list, invoices } = useData()
   const [saving, startSaving] = React.useTransition()
+  // What each client still owes: sent + overdue invoices.
+  const pending = React.useMemo(() => {
+    const totals: Record<string, number> = {}
+    for (const i of invoices)
+      if (i.status === "sent" || i.status === "overdue")
+        totals[i.clientId] = (totals[i.clientId] ?? 0) + i.amount
+    return totals
+  }, [invoices])
   const getClientPending = (id: string) => pending[id] ?? 0
   const [query, setQuery] = React.useState("")
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -111,7 +113,6 @@ export function ClientsView({
           description: "You can now invoice this client.",
         })
       setSheetOpen(false)
-      router.refresh()
     })
   }
 
@@ -127,7 +128,6 @@ export function ClientsView({
       }
       toast.success(`${target.name} deleted`)
       setDeleting(null)
-      router.refresh()
     })
   }
 

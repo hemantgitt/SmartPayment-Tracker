@@ -22,8 +22,14 @@ import { Input } from "@/components/ui/input"
 
 export function LoginForm({
   className,
+  created,
+  defaultEmail,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & {
+  /** Just signed up: show a note and start with the email filled in. */
+  created?: boolean
+  defaultEmail?: string
+}) {
   const router = useRouter()
   const [showPassword, setShowPassword] = React.useState(false)
   const [pending, setPending] = React.useState(false)
@@ -65,12 +71,22 @@ export function LoginForm({
                   Enter your email below to login to your account
                 </p>
               </div>
+              {created && (
+                <p
+                  role="status"
+                  className="rounded-lg bg-success/10 px-3 py-2 text-center text-sm text-success"
+                >
+                  Account created. Log in with your new email and password.
+                </p>
+              )}
               <Field data-invalid={!!errors.email || undefined}>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
                 <Input
                   id="email"
                   name="email"
                   type="email"
+                  defaultValue={defaultEmail}
+                  autoFocus={!defaultEmail}
                   placeholder="you@business.com"
                   autoComplete="email"
                   aria-invalid={!!errors.email}
@@ -96,6 +112,7 @@ export function LoginForm({
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
+                    autoFocus={!!defaultEmail}
                     className="pr-10"
                     aria-invalid={!!errors.password}
                   />
