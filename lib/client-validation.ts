@@ -1,4 +1,4 @@
-import { INDIAN_STATES } from "@/lib/mock-data"
+import { INDIAN_STATES } from "@/lib/types"
 
 export type ClientFormValues = {
   name: string

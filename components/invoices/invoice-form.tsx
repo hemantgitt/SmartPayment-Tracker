@@ -42,25 +42,20 @@ import {
 } from "@/lib/invoice-validation"
 import { createInvoiceAction, updateInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
-import { getInvoiceLineItems, isIntraState } from "@/lib/data-helpers"
-import {
-  business,
-  invoiceSettings,
-  type Invoice,
-  type InvoiceStatus,
-} from "@/lib/mock-data"
+import { getInvoiceLineItems } from "@/lib/data-helpers"
+import type { Invoice, InvoiceStatus } from "@/lib/types"
 
 const gstItems = GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))
 
 // Keys come from the form (never a module-level counter), so server and client render the same ids.
-const newItem = (key: string): LineItemFormValues => ({
+const newItem = (key: string, defaultGst: number): LineItemFormValues => ({
   key,
   description: "",
   hsn: "",
   quantity: "1",
   rate: "",
   discount: "0",
-  gst: String(invoiceSettings.defaultGst),
+  gst: String(defaultGst),
 })
 
 /** 150000 -> "1500", 150050 -> "1500.50" (what the rate field shows). */
@@ -93,7 +88,7 @@ function addDays(iso: string, days: number) {
 /** `invoice` set = edit that invoice; omitted = create a new one. */
 export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
-  const { clients, getNextInvoiceNumber } = useData()
+  const { clients, business, settings, isIntraState, getNextInvoiceNumber } = useData()
   const [saving, startSaving] = React.useTransition()
   const editing = !!invoice
   // Keys for rows added later; the initial rows use item-1..n.
@@ -110,9 +105,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     return {
       clientId: "",
       issueDate: today,
-      dueDate: addDays(today, invoiceSettings.dueDays),
-      items: [newItem("item-1")],
-      notes: invoiceSettings.notes,
+      dueDate: addDays(today, settings.dueDays),
+      items: [newItem("item-1", settings.defaultGst)],
+      notes: settings.notes,
     }
   })
   // Once the user picks a due date themselves, stop auto-moving it with the issue date.
@@ -268,7 +263,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                     {client.state} ·{" "}
                     {intraState
                       ? "same state as you, so CGST + SGST applies."
-                      : `different state from ${business.state}, so IGST applies.`}
+                      : business.state
+                        ? `different state from ${business.state}, so IGST applies.`
+                        : "set your state in Settings to charge CGST + SGST for same-state clients; IGST applies for now."}
                   </p>
                 )}
               </Field>
@@ -285,7 +282,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                         issueDate: iso,
                         ...(dueEdited
                           ? {}
-                          : { dueDate: addDays(iso, invoiceSettings.dueDays) }),
+                          : { dueDate: addDays(iso, settings.dueDays) }),
                       })
                     }
                   />
@@ -344,7 +341,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                   patch({
                     items: [
                       ...values.items,
-                      newItem(`item-${++nextKey.current}`),
+                      newItem(`item-${++nextKey.current}`, settings.defaultGst),
                     ],
                   })
                 }
@@ -444,6 +441,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
           </span>
         </div>
         <InvoiceDocument
+          business={business}
           number={invoiceNumber}
           status={invoice?.status ?? "draft"}
           client={client}

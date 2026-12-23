@@ -11,16 +11,18 @@ import { InvoiceNotFound } from "@/components/invoices/invoice-not-found"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { calculateInvoice } from "@/lib/invoice-calc"
 import { getInvoiceLineItems } from "@/lib/data-helpers"
-import type { Client, Invoice } from "@/lib/mock-data"
+import type { Business, Client, Invoice } from "@/lib/types"
 
 export function PublicInvoiceView({
   invoice,
   client,
+  business,
 }: {
   invoice: Invoice | null
   client: Client | undefined
+  business: Business | null
 }) {
-  if (!invoice)
+  if (!invoice || !business)
     return (
       <div className="mx-auto w-full max-w-md">
         <InvoiceNotFound
@@ -30,8 +32,9 @@ export function PublicInvoiceView({
       </div>
     )
 
-  const props = toDocumentProps(invoice, client)
-  const canPay = invoice.status === "sent" || invoice.status === "overdue"
+  const props = toDocumentProps(invoice, client, business)
+  // No UPI ID in Settings -> there is nothing to pay to, so no button.
+  const canPay = (invoice.status === "sent" || invoice.status === "overdue") && !!business.upiId
   const totalPaise = calculateInvoice(
     getInvoiceLineItems(invoice),
     props.intraState === true
@@ -49,7 +52,7 @@ export function PublicInvoiceView({
           </Button>
           {canPay && (
             <a
-              href={upiLink(invoice.id, totalPaise)}
+              href={upiLink(business, invoice.id, totalPaise)}
               className={buttonVariants()}
             >
               <SmartphoneIcon />

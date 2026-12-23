@@ -29,7 +29,7 @@ import {
 import { formatINR, formatINRCompact } from "@/lib/format"
 import { useData } from "@/components/data-provider"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
-import type { Invoice } from "@/lib/mock-data"
+import type { Invoice } from "@/lib/types"
 import { useUser } from "@/components/user-provider"
 import { cn } from "@/lib/utils"
 import {

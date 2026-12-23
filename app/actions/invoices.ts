@@ -6,13 +6,13 @@ import { auth } from "@/auth"
 import { db } from "@/lib/db"
 import { isIntraState } from "@/lib/data-helpers"
 import { calculateInvoice, paiseToRupees } from "@/lib/invoice-calc"
+import { toUiBusiness } from "@/lib/invoice-queries"
 import {
   hasErrors,
   toLineItemInput,
   validateInvoice,
   type InvoiceFormValues,
 } from "@/lib/invoice-validation"
-import { invoiceSettings } from "@/lib/mock-data"
 import { todayISO } from "@/lib/today"
 
 export type InvoiceResult<T = object> = ({ ok: true } & T) | { ok: false; error: string }
@@ -41,7 +41,12 @@ async function prepare(uid: string, values: InvoiceFormValues) {
     hsn: it.hsn.trim() || null,
     ...toLineItemInput(it),
   }))
-  const totals = calculateInvoice(items, isIntraState(client))
+  const { business } = toUiBusiness(await db.business.findUnique({ where: { userId: uid } }), {
+    name: "",
+    email: "",
+    phone: "",
+  })
+  const totals = calculateInvoice(items, isIntraState(client, business))
   return {
     error: null,
     data: {
@@ -65,7 +70,8 @@ async function prepare(uid: string, values: InvoiceFormValues) {
 
 /** Next <prefix>-<year>-<4 digits> number for this user. */
 async function nextNumber(uid: string) {
-  const prefix = `${invoiceSettings.prefix}-${todayISO().slice(0, 4)}-`
+  const biz = await db.business.findUnique({ where: { userId: uid }, select: { invoicePrefix: true } })
+  const prefix = `${biz?.invoicePrefix || "INV"}-${todayISO().slice(0, 4)}-`
   const existing = await db.invoice.findMany({
     where: { userId: uid, number: { startsWith: prefix } },
     select: { number: true },

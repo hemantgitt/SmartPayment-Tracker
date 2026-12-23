@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { daysFromToday } from "@/components/dashboard/shared"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Empty,
   EmptyContent,
@@ -63,7 +62,7 @@ import { formatDate, formatINR } from "@/lib/format"
 import { deleteInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
-import type { Invoice, InvoiceStatus } from "@/lib/mock-data"
+import type { Invoice, InvoiceStatus } from "@/lib/types"
 
 const PAGE_SIZE = 10
 
@@ -116,6 +115,11 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   const { invoices: list, clients, getClientName } = useData()
   const markPaidWithUndo = useMarkPaid()
   const [, startTransition] = React.useTransition()
+  const statusItems = [
+    ...TABS.map((t) => ({ value: t.value as string, label: t.value === "all" ? "All statuses" : t.label })),
+    // Set by the Outstanding card and by links; not one of the five tabs.
+    { value: "unpaid", label: "Outstanding" },
+  ]
   const clientItems = [
     { value: "all", label: "All clients" },
     ...clients.map((c) => ({ value: c.id, label: c.name })),
@@ -257,26 +261,6 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
 
       {/* One toolbar row: status tabs, search, filters */}
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-        <ToggleGroup
-          spacing={0}
-          value={tab === "unpaid" ? [] : [tab]}
-          onValueChange={(v) => setTab((v[0] ?? "all") as Tab)}
-          aria-label="Filter by status"
-          className="max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {TABS.map((t) => (
-            <ToggleGroupItem
-              key={t.value}
-              value={t.value}
-              className="h-8 rounded-full! px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-            >
-              {t.label}
-              <span className="text-xs tabular-nums opacity-60">
-                {count(t.value)}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
         <div className="relative lg:ml-auto lg:w-60">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -289,6 +273,28 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
           />
         </div>
         <div className="grid grid-cols-2 gap-2 lg:contents">
+          <Select
+            items={statusItems}
+            value={tab}
+            onValueChange={(v) => setTab((v ?? "all") as Tab)}
+          >
+            <SelectTrigger
+              className="w-full lg:w-40"
+              aria-label="Filter by status"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {statusItems.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                  <span className="ml-auto pl-3 text-xs tabular-nums text-muted-foreground">
+                    {count(t.value as Tab)}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select
             items={clientItems}
             value={clientId}

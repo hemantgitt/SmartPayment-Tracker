@@ -50,7 +50,7 @@ import {
   deleteClientAction,
   updateClientAction,
 } from "@/app/actions/clients"
-import type { Client } from "@/lib/mock-data"
+import type { Client } from "@/lib/types"
 
 function Pending({ amount }: { amount: number }) {
   return amount > 0 ? (

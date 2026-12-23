@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { BellIcon, CircleCheckIcon, SearchIcon } from "lucide-react"
+import { CircleCheckIcon, SearchIcon } from "lucide-react"
 import { Bar, BarChart, Cell, XAxis } from "recharts"
 
 import { ClientAvatar } from "@/components/client-avatar"
 import { Logo } from "@/components/logo"
+import { NotificationsBell } from "@/components/notifications-bell"
+import { SearchPalette } from "@/components/top-nav"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { InvoiceStatusDot } from "@/components/invoice-status-badge"
 import { Button } from "@/components/ui/button"
@@ -15,7 +17,7 @@ import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { formatDate, formatINR } from "@/lib/format"
 import { useData } from "@/components/data-provider"
 import { getInvoiceLineItems } from "@/lib/data-helpers"
-import type { InvoiceStatus } from "@/lib/mock-data"
+import type { InvoiceStatus } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const chartConfig = {
@@ -81,6 +83,7 @@ export function MobileHome() {
   const s = getDashboardStats()
   const months = getMonthlyData()
   const [filter, setFilter] = React.useState<Filter>("all")
+  const [searchOpen, setSearchOpen] = React.useState(false)
 
   const outstanding = s.pending.amount + s.overdue.amount
   const billed = s.revenue.amount + outstanding || 1
@@ -106,28 +109,17 @@ export function MobileHome() {
             variant="outline"
             className="size-11 rounded-full bg-card"
           />
-          {/* Display only for now: no click action. */}
-          <span
-            role="img"
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-11 rounded-full bg-card"
             aria-label="Search"
-            className="flex size-11 items-center justify-center rounded-full border bg-card"
+            onClick={() => setSearchOpen(true)}
           >
-            <SearchIcon className="size-4" />
-          </span>
-          <span
-            role="img"
-            aria-label={
-              s.overdue.count
-                ? `${s.overdue.count} overdue invoices`
-                : "No overdue invoices"
-            }
-            className="relative flex size-11 items-center justify-center rounded-full border bg-card"
-          >
-            <BellIcon className="size-4" />
-            {s.overdue.count > 0 && (
-              <span className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive ring-2 ring-card" />
-            )}
-          </span>
+            <SearchIcon />
+          </Button>
+          <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
+          <NotificationsBell className="size-11 rounded-full border bg-card" />
         </div>
       </header>
 

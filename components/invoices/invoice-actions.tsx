@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { Invoice } from "@/lib/mock-data"
+import type { Invoice } from "@/lib/types"
 
 export function canMarkPaid(inv: Invoice) {
   return inv.status === "sent" || inv.status === "overdue"

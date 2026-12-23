@@ -3,7 +3,7 @@
 import * as React from "react"
 
 import { makeHelpers, type DataHelpers } from "@/lib/data-helpers"
-import type { Client, Invoice } from "@/lib/mock-data"
+import type { Business, Client, Invoice, InvoiceSettings } from "@/lib/types"
 
 const DataContext = React.createContext<DataHelpers | null>(null)
 
@@ -11,13 +11,19 @@ const DataContext = React.createContext<DataHelpers | null>(null)
 export function DataProvider({
   invoices,
   clients,
+  business,
+  settings,
   children,
 }: {
   invoices: Invoice[]
   clients: Client[]
+  business: Business
+  settings: InvoiceSettings
   children: React.ReactNode
 }) {
-  const value = React.useMemo(() => makeHelpers(invoices, clients), [invoices, clients])
+  const value = React.useMemo(() => makeHelpers(invoices, clients, business, settings),
+    [invoices, clients, business, settings]
+  )
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }
 

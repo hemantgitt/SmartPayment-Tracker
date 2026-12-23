@@ -1,5 +1,5 @@
 import { GST_RATES } from "./invoice-calc.ts"
-import { INDIAN_STATES } from "./mock-data.ts"
+import { INDIAN_STATES } from "./types.ts"
 
 export type SettingsFormValues = {
   // Business

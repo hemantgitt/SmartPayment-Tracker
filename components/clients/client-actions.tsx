@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import type { Client } from "@/lib/mock-data"
+import type { Client } from "@/lib/types"
 
 export function ClientActions({
   client,

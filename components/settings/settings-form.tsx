@@ -52,13 +52,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { GST_RATES } from "@/lib/invoice-calc"
 import { cn, initialsOf } from "@/lib/utils"
-import {
-  business,
-  INDIAN_STATES,
-  invoiceSettings,
-  updateBusiness,
-  updateInvoiceSettings,
-} from "@/lib/mock-data"
+import { saveSettingsAction } from "@/app/actions/settings"
+import { useData } from "@/components/data-provider"
+import { INDIAN_STATES, type Business, type InvoiceSettings } from "@/lib/types"
 import {
   firstTabWithError,
   gstinStatus,
@@ -73,7 +69,7 @@ import {
 const stateItems = INDIAN_STATES.map((s) => ({ value: s.name, label: s.name }))
 const gstItems = GST_RATES.map((r) => ({ value: String(r), label: `${r}%` }))
 
-function currentValues(): SettingsFormValues {
+function currentValues(business: Business, settings: InvoiceSettings): SettingsFormValues {
   return {
     name: business.name,
     logo: business.logo,
@@ -85,10 +81,10 @@ function currentValues(): SettingsFormValues {
     accountNumber: business.bank.accountNumber,
     ifsc: business.bank.ifsc,
     upiId: business.upiId,
-    prefix: invoiceSettings.prefix,
-    dueDays: String(invoiceSettings.dueDays),
-    defaultGst: String(invoiceSettings.defaultGst),
-    notes: invoiceSettings.notes,
+    prefix: settings.prefix,
+    dueDays: String(settings.dueDays),
+    defaultGst: String(settings.defaultGst),
+    notes: settings.notes,
   }
 }
 
@@ -103,7 +99,8 @@ const NAV: { value: SettingsTab; label: string; hint: string; icon: typeof Build
 export function SettingsForm() {
   const router = useRouter()
   const pathname = usePathname()
-  const [saved, setSaved] = React.useState<SettingsFormValues>(currentValues)
+  const { business, settings } = useData()
+  const [saved, setSaved] = React.useState<SettingsFormValues>(() => currentValues(business, settings))
   const [values, setValues] = React.useState<SettingsFormValues>(saved)
   const [tab, setTab] = React.useState<SettingsTab>("business")
   const [submitted, setSubmitted] = React.useState(false)
@@ -156,7 +153,6 @@ export function SettingsForm() {
     }
 
     setSaving(true)
-    await new Promise((r) => setTimeout(r, 800)) // stand-in for the network call
     const v = values
     const clean = {
       name: v.name.trim(),
@@ -174,26 +170,12 @@ export function SettingsForm() {
       defaultGst: v.defaultGst,
       notes: v.notes.trim(),
     }
-    updateBusiness({
-      name: clean.name,
-      logo: clean.logo,
-      gstin: clean.gstin,
-      address: clean.address,
-      state: clean.state,
-      upiId: clean.upiId,
-      bank: {
-        accountName: clean.accountName,
-        bankName: clean.bankName,
-        accountNumber: clean.accountNumber,
-        ifsc: clean.ifsc,
-      },
-    })
-    updateInvoiceSettings({
-      prefix: clean.prefix,
-      dueDays: Number(clean.dueDays),
-      defaultGst: Number(clean.defaultGst),
-      notes: clean.notes,
-    })
+    const res = await saveSettingsAction(clean)
+    if (!res.ok) {
+      setSaving(false)
+      toast.error(res.error)
+      return
+    }
     setValues(clean) // show the normalised values (uppercase GSTIN etc.)
     setSaved(clean)
     setSubmitted(false)
@@ -732,10 +714,23 @@ function LogoField({
     const problem = validateLogoFile(file)
     onError(problem ?? undefined)
     if (problem) return
-    const reader = new FileReader()
-    reader.onload = () => onChange(String(reader.result))
-    reader.onerror = () => onError("Couldn't read that file. Try another image.")
-    reader.readAsDataURL(file)
+    // Shrink to 512px (PNG keeps transparency) so the logo stays small in the database and on every page.
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, 512 / Math.max(img.width, img.height))
+      const canvas = document.createElement("canvas")
+      canvas.width = Math.max(1, Math.round(img.width * scale))
+      canvas.height = Math.max(1, Math.round(img.height * scale))
+      canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      onChange(canvas.toDataURL("image/png"))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      onError("Couldn't read that file. Try another image.")
+    }
+    img.src = url
   }
 
   return (

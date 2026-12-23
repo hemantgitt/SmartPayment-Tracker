@@ -1,6 +1,8 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // Settings saves the logo as a data URL inside the server action body; the default limit is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "2mb" } },
   devIndicators: false, // hide the Next.js "N" badge in dev
   async headers() {
     return [

@@ -16,7 +16,7 @@ import {
 } from "@/components/responsive-sheet"
 import { formatDate, formatINR } from "@/lib/format"
 import { useData } from "@/components/data-provider"
-import type { Invoice } from "@/lib/mock-data"
+import type { Invoice } from "@/lib/types"
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (

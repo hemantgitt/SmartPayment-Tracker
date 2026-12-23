@@ -30,7 +30,7 @@ import {
   validateClient,
   type ClientFormValues,
 } from "@/lib/client-validation"
-import { INDIAN_STATES, type Client } from "@/lib/mock-data"
+import { INDIAN_STATES, type Client } from "@/lib/types"
 
 const EMPTY: ClientFormValues = { name: "", email: "", phone: "", gstin: "", state: "" }
 

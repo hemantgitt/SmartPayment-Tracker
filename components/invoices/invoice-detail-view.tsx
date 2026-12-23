@@ -10,7 +10,6 @@ import {
   LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  SendIcon,
   Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -38,7 +37,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { formatDate, formatINR } from "@/lib/format"
-import { deleteInvoiceAction, setInvoiceStatusAction } from "@/app/actions/invoices"
+import { deleteInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
 import { todayISO } from "@/lib/today"
@@ -53,7 +52,7 @@ const NOT_FOUND = (
 
 export function InvoiceDetailView({ id }: { id: string }) {
   const router = useRouter()
-  const { getClient, getInvoice } = useData()
+  const { getClient, getInvoice, business } = useData()
   const markPaidWithUndo = useMarkPaid()
   const [busy, startTransition] = React.useTransition()
   const [confirmingDelete, setConfirmingDelete] = React.useState(false)
@@ -65,20 +64,6 @@ export function InvoiceDetailView({ id }: { id: string }) {
   const isDraft = invoice.status === "draft"
   const isPaid = invoice.status === "paid"
   const canMarkPaid = invoice.status === "sent" || invoice.status === "overdue"
-
-  function send() {
-    if (!invoice) return
-    const inv = invoice
-    startTransition(async () => {
-      if (isDraft) {
-        const res = await setInvoiceStatusAction(inv.id, "sent")
-        if (!res.ok) return void toast.error(res.error)
-      }
-      toast.success(isDraft ? `${inv.id} sent` : `${inv.id} sent again`, {
-        description: client ? `Emailed to ${client.email}` : undefined,
-      })
-    })
-  }
 
   function markPaid() {
     if (invoice) markPaidWithUndo(invoice)
@@ -123,12 +108,6 @@ export function InvoiceDetailView({ id }: { id: string }) {
         </Link>
 
         <div className="flex flex-wrap gap-2">
-          {!isPaid && (
-            <Button variant={isDraft ? "default" : "outline"} onClick={send}>
-              <SendIcon />
-              {isDraft ? "Send" : "Resend"}
-            </Button>
-          )}
           {canMarkPaid && (
             <Button onClick={markPaid}>
               <CheckCircle2Icon />
@@ -168,27 +147,27 @@ export function InvoiceDetailView({ id }: { id: string }) {
       <StatusBanner status={invoice.status} dueDate={invoice.dueDate} />
 
       <div className="mx-auto w-full max-w-3xl max-md:pb-20">
-        <InvoiceDocument {...toDocumentProps(invoice, client)} />
+        <InvoiceDocument {...toDocumentProps(invoice, client, business)} />
       </div>
 
       {/* Phones: one clear primary action plus a menu, pinned above the nav. */}
       <StickyActions className="flex items-center gap-2 md:hidden">
-        {!isPaid && (
-          <Button className="flex-1" onClick={canMarkPaid ? markPaid : send}>
-            {canMarkPaid ? <CheckCircle2Icon /> : <SendIcon />}
-            {canMarkPaid ? "Mark as paid" : "Send invoice"}
+        {canMarkPaid && (
+          <Button className="flex-1" onClick={markPaid}>
+            <CheckCircle2Icon />
+            Mark as paid
           </Button>
         )}
         <Button
           variant="outline"
-          className={isPaid ? "flex-1" : ""}
+          className={canMarkPaid ? "" : "flex-1"}
           onClick={() => window.print()}
         >
           <DownloadIcon />
-          {isPaid ? (
-            "Download PDF"
-          ) : (
+          {canMarkPaid ? (
             <span className="sr-only">Download PDF</span>
+          ) : (
+            "Download PDF"
           )}
         </Button>
         <DropdownMenu>
@@ -199,12 +178,6 @@ export function InvoiceDetailView({ id }: { id: string }) {
             <span className="sr-only">More actions</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="w-48">
-            {!isPaid && !isDraft && (
-              <DropdownMenuItem onClick={send}>
-                <SendIcon />
-                Resend
-              </DropdownMenuItem>
-            )}
             {!isPaid && (
               <DropdownMenuItem
                 render={

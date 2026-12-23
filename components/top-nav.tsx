@@ -7,7 +7,6 @@ import {
   FileTextIcon,
   LayoutDashboardIcon,
   LogOutIcon,
-  PlusIcon,
   SearchIcon,
   Settings2Icon,
   UserRoundIcon,
@@ -18,7 +17,7 @@ import { toast } from "sonner"
 import { logoutAction } from "@/app/actions/auth"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import {
   Command,
   CommandDialog,
@@ -210,15 +209,6 @@ export function TopNav() {
             <Kbd>{mac ? "⌘" : "Ctrl"} K</Kbd>
           </Button>
           <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
-
-          {!pathname.startsWith("/dashboard/settings") && (
-            <Link
-              href="/dashboard/invoices/new"
-              className={buttonVariants({ className: "h-9" })}
-            >
-              <PlusIcon /> New invoice
-            </Link>
-          )}
 
           <ThemeToggle variant="ghost" />
 

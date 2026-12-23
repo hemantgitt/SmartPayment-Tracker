@@ -5,7 +5,7 @@ import { toast } from "sonner"
 
 import { setInvoiceStatusAction } from "@/app/actions/invoices"
 import { formatINR } from "@/lib/format"
-import type { Invoice } from "@/lib/mock-data"
+import type { Invoice } from "@/lib/types"
 
 /** Marks an invoice paid in the database, with an Undo in the toast. */
 export function useMarkPaid() {
