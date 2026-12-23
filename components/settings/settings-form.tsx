@@ -53,6 +53,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { GST_RATES } from "@/lib/invoice-calc"
 import { cn, initialsOf } from "@/lib/utils"
 import { saveSettingsAction } from "@/app/actions/settings"
+import { withStateCode } from "@/lib/gstin"
 import { useData } from "@/components/data-provider"
 import { INDIAN_STATES, type Business, type InvoiceSettings } from "@/lib/types"
 import {
@@ -170,10 +171,11 @@ export function SettingsForm() {
       defaultGst: v.defaultGst,
       notes: v.notes.trim(),
     }
+    const tid = toast.loading("Saving settings…")
     const res = await saveSettingsAction(clean)
     if (!res.ok) {
       setSaving(false)
-      toast.error(res.error)
+      toast.error(res.error, { id: tid })
       return
     }
     setValues(clean) // show the normalised values (uppercase GSTIN etc.)
@@ -181,6 +183,7 @@ export function SettingsForm() {
     setSubmitted(false)
     setSaving(false)
     toast.success("Settings saved", {
+      id: tid,
       description: "Your invoices and previews now use these details.",
     })
   }
@@ -276,7 +279,11 @@ export function SettingsForm() {
                   <Select
                     items={stateItems}
                     value={values.state || null}
-                    onValueChange={(v) => set("state", v ?? "")}
+                    onValueChange={(v) => {
+                      set("state", v ?? "")
+                      // The first two GSTIN digits are the state code, so fill them in.
+                      set("gstin", withStateCode(values.gstin, v ?? ""))
+                    }}
                   >
                     <SelectTrigger id="s-state" className="w-full" aria-invalid={!!err("state")}>
                       <SelectValue placeholder="Select a state" />

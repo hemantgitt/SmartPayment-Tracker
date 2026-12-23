@@ -3,7 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertTriangleIcon, CheckCircle2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  Loader2Icon,
+  PlusIcon,
+  Trash2Icon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ClientAvatar } from "@/components/client-avatar"
@@ -43,6 +49,7 @@ import {
 } from "@/lib/invoice-validation"
 import { createInvoiceAction, updateInvoiceAction } from "@/app/actions/invoices"
 import { useData } from "@/components/data-provider"
+import { invoiceLabel } from "@/lib/invoice-label"
 import { getInvoiceLineItems } from "@/lib/data-helpers"
 import type { Invoice, InvoiceStatus } from "@/lib/types"
 
@@ -91,6 +98,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
   const { clients, business, settings, isIntraState, getNextInvoiceNumber } = useData()
   const [saving, startSaving] = React.useTransition()
+  const [savingAs, setSavingAs] = React.useState<"draft" | "sent">("sent")
   // These print on every invoice, so tell the user before they create one without them.
   const missingBusiness = [
     ["GSTIN", business.gstin],
@@ -158,21 +166,33 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       toast.error("Fix the highlighted fields to continue.")
       return
     }
+    setSavingAs(status)
+    const label = (number: string) => invoiceLabel(client?.name, number)
     startSaving(async () => {
+      const tid = toast.loading(
+        invoice
+          ? `Saving ${label(invoice.id)}…`
+          : status === "draft"
+            ? `Saving draft for ${client?.name ?? "client"}…`
+            : `Creating invoice for ${client?.name ?? "client"}…`
+      )
       if (invoice) {
         // Editing keeps the current status, except "Save & send" on a draft.
         const res = await updateInvoiceAction(invoice.id, values, status === "sent")
-        if (!res.ok) return void toast.error(res.error)
-        toast.success(res.sent ? `${invoice.id} sent` : `${invoice.id} updated`)
+        if (!res.ok) return void toast.error(res.error, { id: tid })
+        toast.success(res.sent ? `${label(invoice.id)} sent` : `${label(invoice.id)} updated`, { id: tid })
         router.push(`/dashboard/invoices/${invoice.id}`)
         return
       }
 
       const res = await createInvoiceAction(values, status)
-      if (!res.ok) return void toast.error(res.error)
+      if (!res.ok) return void toast.error(res.error, { id: tid })
       toast.success(
-        status === "draft" ? `${res.number} saved as draft` : `${res.number} sent`,
+        status === "draft"
+          ? `${label(res.number)} saved as draft`
+          : `${label(res.number)} created`,
         {
+          id: tid,
           description:
             status === "sent" && client
               ? `${formatPaise(totals.totalPaise)} to ${client.name}`
@@ -442,15 +462,18 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 onClick={() => save("draft")}
                 disabled={saving}
               >
-                Save draft
+                {saving && savingAs === "draft" && <Loader2Icon className="animate-spin" />}
+                {saving && savingAs === "draft" ? "Saving…" : "Save draft"}
               </Button>
               <Button type="submit" disabled={saving}>
-                Save &amp; send
+                {saving && savingAs === "sent" && <Loader2Icon className="animate-spin" />}
+                {saving && savingAs === "sent" ? "Saving…" : "Save & send"}
               </Button>
             </>
           ) : (
             <Button type="button" onClick={() => save("draft")} disabled={saving}>
-              Save changes
+              {saving && <Loader2Icon className="animate-spin" />}
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           )}
         </StickyActions>

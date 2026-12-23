@@ -25,6 +25,7 @@ import {
   ResponsiveSheetHeader,
   ResponsiveSheetTitle,
 } from "@/components/responsive-sheet"
+import { withStateCode } from "@/lib/gstin"
 import {
   normalizePhone,
   validateClient,
@@ -167,6 +168,8 @@ function ClientForm({
               value={values.state}
               onValueChange={(v) => {
                 set("state", v ?? "")
+                // Keep an entered GSTIN's state digits in step (an empty one stays empty: it's optional).
+                if (values.gstin) set("gstin", withStateCode(values.gstin, v ?? "", false))
                 blur("state")
               }}
             >

@@ -62,9 +62,16 @@ function Pending({ amount }: { amount: number }) {
   )
 }
 
+/** A row that is still being saved shows as a pulsing placeholder until the server answers. */
+type Row = Client & { saving?: boolean }
+type Change =
+  | { type: "add"; client: Row }
+  | { type: "edit"; id: string; values: ClientFormValues }
+  | { type: "delete"; id: string }
+
 export function ClientsView() {
   // Clients and invoices are already loaded by the app layout, so this page needs no database round trip.
-  const { clients: list, invoices } = useData()
+  const { clients: saved, invoices } = useData()
   const [saving, startSaving] = React.useTransition()
   // What each client still owes: sent + overdue invoices.
   const pending = React.useMemo(() => {
@@ -75,6 +82,13 @@ export function ClientsView() {
     return totals
   }, [invoices])
   const getClientPending = (id: string) => pending[id] ?? 0
+  // Changes show up in the list straight away and settle when the server (and fresh data) comes back.
+  const [list, applyChange] = React.useOptimistic<Row[], Change>(saved, (rows, c) => {
+    if (c.type === "add") return [c.client, ...rows]
+    if (c.type === "edit")
+      return rows.map((r) => (r.id === c.id ? { ...r, ...c.values, saving: true } : r))
+    return rows.filter((r) => r.id !== c.id)
+  })
   const [query, setQuery] = React.useState("")
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<Client | null>(null)
@@ -99,35 +113,38 @@ export function ClientsView() {
   }
 
   function handleSubmit(values: ClientFormValues) {
+    const target = editing
+    setSheetOpen(false)
     startSaving(async () => {
-      const res = editing
-        ? await updateClientAction(editing.id, values)
+      if (target) applyChange({ type: "edit", id: target.id, values })
+      else applyChange({ type: "add", client: { id: "pending", ...values, saving: true } })
+      const tid = toast.loading(target ? "Saving changes…" : "Adding client…")
+      const res = target
+        ? await updateClientAction(target.id, values)
         : await createClientAction(values)
       if (!res.ok) {
-        toast.error(res.error)
+        toast.error(res.error, { id: tid })
         return
       }
-      if (editing) toast.success(`${values.name} updated`)
+      if (target) toast.success(`${values.name} updated`, { id: tid })
       else
         toast.success(`${values.name} added`, {
+          id: tid,
           description: "You can now invoice this client.",
         })
-      setSheetOpen(false)
     })
   }
 
   function confirmDelete() {
     if (!deleting) return
     const target = deleting
+    setDeleting(null)
     startSaving(async () => {
+      applyChange({ type: "delete", id: target.id })
+      const tid = toast.loading(`Deleting ${target.name}…`)
       const res = await deleteClientAction(target.id)
-      if (!res.ok) {
-        toast.error(res.error)
-        setDeleting(null)
-        return
-      }
-      toast.success(`${target.name} deleted`)
-      setDeleting(null)
+      if (!res.ok) toast.error(res.error, { id: tid })
+      else toast.success(`${target.name} deleted`, { id: tid })
     })
   }
 
@@ -219,7 +236,10 @@ export function ClientsView() {
                   </TableHeader>
                   <TableBody>
                     {filtered.map((c) => (
-                      <TableRow key={c.id}>
+                      <TableRow
+                        key={c.id}
+                        className={c.saving ? "pointer-events-none animate-pulse opacity-60" : undefined}
+                      >
                         <TableCell className="font-medium">{c.name}</TableCell>
                         <TableCell className="text-muted-foreground">
                           {c.email}
@@ -256,7 +276,10 @@ export function ClientsView() {
                 {filtered.map((c) => {
                   const pending = getClientPending(c.id)
                   return (
-                    <li key={c.id} className="flex items-center gap-1">
+                    <li
+                      key={c.id}
+                      className={`flex items-center gap-1 ${c.saving ? "pointer-events-none animate-pulse opacity-60" : ""}`}
+                    >
                       <button
                         type="button"
                         onClick={() => openEdit(c)}
