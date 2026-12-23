@@ -13,14 +13,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { formatDate, formatINR } from "@/lib/format"
-import {
-  getClientName,
-  getDashboardStats,
-  getInvoiceLineItems,
-  getMonthlyData,
-  invoices,
-  type InvoiceStatus,
-} from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
+import { getInvoiceLineItems } from "@/lib/data-helpers"
+import type { InvoiceStatus } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 const chartConfig = {
@@ -82,6 +77,7 @@ function Tile({
 
 /** Phone home screen, modelled on the reference design. Desktop keeps the one-screen dashboard. */
 export function MobileHome() {
+  const { invoices, today, getClientName, getDashboardStats, getMonthlyData } = useData()
   const s = getDashboardStats()
   const months = getMonthlyData()
   const [filter, setFilter] = React.useState<Filter>("all")
@@ -137,7 +133,7 @@ export function MobileHome() {
 
       <Card className="gap-3 [--card-spacing:--spacing(4)]">
         <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">Total revenue · 2026</p>
+          <p className="text-sm text-muted-foreground">Total revenue · {today.slice(0, 4)}</p>
           <p className="text-4xl font-semibold tracking-tight tabular-nums">
             {formatINR(s.revenue.amount)}
           </p>

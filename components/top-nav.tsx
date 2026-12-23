@@ -42,7 +42,7 @@ import { LogoMark } from "@/components/logo"
 import { ProfileDialog } from "@/components/profile-dialog"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { clients, getClientName, invoices } from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
 import { useUser } from "@/components/user-provider"
 import { cn, initialsOf } from "@/lib/utils"
 
@@ -78,6 +78,7 @@ export function SearchPalette({
   onOpenChange: (o: boolean) => void
 }) {
   const router = useRouter()
+  const { clients, invoices, getClientName } = useData()
   const go = (href: string) => {
     onOpenChange(false)
     router.push(href)

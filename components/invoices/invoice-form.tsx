@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { formatPaise } from "@/lib/format"
-import { calculateInvoice, GST_RATES, paiseToRupees } from "@/lib/invoice-calc"
+import { calculateInvoice, GST_RATES } from "@/lib/invoice-calc"
 import {
   hasErrors,
   NOTES_MAX,
@@ -40,15 +40,12 @@ import {
   type LineItemErrors,
   type LineItemFormValues,
 } from "@/lib/invoice-validation"
+import { createInvoiceAction, updateInvoiceAction } from "@/app/actions/invoices"
+import { useData } from "@/components/data-provider"
+import { getInvoiceLineItems, isIntraState } from "@/lib/data-helpers"
 import {
-  addInvoice,
   business,
-  clients,
-  getInvoiceLineItems,
-  getNextInvoiceNumber,
   invoiceSettings,
-  isIntraState,
-  updateInvoice,
   type Invoice,
   type InvoiceStatus,
 } from "@/lib/mock-data"
@@ -96,6 +93,8 @@ function addDays(iso: string, days: number) {
 /** `invoice` set = edit that invoice; omitted = create a new one. */
 export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
+  const { clients, getNextInvoiceNumber } = useData()
+  const [saving, startSaving] = React.useTransition()
   const editing = !!invoice
   // Keys for rows added later; the initial rows use item-1..n.
   const nextKey = React.useRef(1000)
@@ -154,48 +153,29 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
       toast.error("Fix the highlighted fields to continue.")
       return
     }
-    const fields = {
-      clientId: values.clientId,
-      issueDate: values.issueDate,
-      dueDate: values.dueDate,
-      amount: paiseToRupees(totals.totalPaise),
-      lineItems: values.items.map((it) => ({
-        description: it.description.trim(),
-        hsn: it.hsn.trim() || undefined,
-        ...toLineItemInput(it),
-      })),
-      notes: values.notes.trim() || undefined,
-    }
-
-    if (invoice) {
-      // Editing keeps the current status, except "Save & send" on a draft.
-      const next =
-        status === "sent" && invoice.status === "draft"
-          ? "sent"
-          : invoice.status
-      updateInvoice(invoice.id, { ...fields, status: next })
-      toast.success(
-        next === "sent" && invoice.status === "draft"
-          ? `${invoice.id} sent`
-          : `${invoice.id} updated`
-      )
-      router.push(`/dashboard/invoices/${invoice.id}`)
-      return
-    }
-
-    addInvoice({ id: invoiceNumber, status, ...fields })
-    toast.success(
-      status === "draft"
-        ? `${invoiceNumber} saved as draft`
-        : `${invoiceNumber} sent`,
-      {
-        description:
-          status === "sent" && client
-            ? `${formatPaise(totals.totalPaise)} to ${client.name}`
-            : undefined,
+    startSaving(async () => {
+      if (invoice) {
+        // Editing keeps the current status, except "Save & send" on a draft.
+        const res = await updateInvoiceAction(invoice.id, values, status === "sent")
+        if (!res.ok) return void toast.error(res.error)
+        toast.success(res.sent ? `${invoice.id} sent` : `${invoice.id} updated`)
+        router.push(`/dashboard/invoices/${invoice.id}`)
+        return
       }
-    )
-    router.push("/dashboard/invoices")
+
+      const res = await createInvoiceAction(values, status)
+      if (!res.ok) return void toast.error(res.error)
+      toast.success(
+        status === "draft" ? `${res.number} saved as draft` : `${res.number} sent`,
+        {
+          description:
+            status === "sent" && client
+              ? `${formatPaise(totals.totalPaise)} to ${client.name}`
+              : undefined,
+        }
+      )
+      router.push("/dashboard/invoices")
+    })
   }
 
   const isDraft = !invoice || invoice.status === "draft"
@@ -433,13 +413,16 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                 variant="outline"
                 className="max-md:bg-card"
                 onClick={() => save("draft")}
+                disabled={saving}
               >
                 Save draft
               </Button>
-              <Button type="submit">Save &amp; send</Button>
+              <Button type="submit" disabled={saving}>
+                Save &amp; send
+              </Button>
             </>
           ) : (
-            <Button type="button" onClick={() => save("draft")}>
+            <Button type="button" onClick={() => save("draft")} disabled={saving}>
               Save changes
             </Button>
           )}

@@ -3,7 +3,8 @@
 import { ArrowDownRightIcon, ArrowUpRightIcon } from "lucide-react"
 
 import { formatINR } from "@/lib/format"
-import { getClient, MOCK_TODAY, type Invoice } from "@/lib/mock-data"
+import type { Client, Invoice } from "@/lib/mock-data"
+import { todayISO } from "@/lib/today"
 import { cn } from "@/lib/utils"
 
 export const card = "rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5"
@@ -45,7 +46,7 @@ const dayMs = 86400000
 export const daysFromToday = (iso: string) =>
   Math.round(
     (new Date(iso + "T00:00:00").getTime() -
-      new Date(MOCK_TODAY + "T00:00:00").getTime()) /
+      new Date(todayISO() + "T00:00:00").getTime()) /
       dayMs
   )
 
@@ -68,8 +69,7 @@ export function dueText(inv: Invoice) {
 }
 
 /** Opens WhatsApp with a prefilled reminder (client, amount, invoice number, public link). */
-export function remindOnWhatsApp(inv: Invoice) {
-  const client = getClient(inv.clientId)
+export function remindOnWhatsApp(inv: Invoice, client: Client | undefined) {
   const digits = (client?.phone ?? "").replace(/\D/g, "")
   const phone = digits.length === 10 ? `91${digits}` : digits
   const link = `${window.location.origin}/invoice/${inv.publicId}`

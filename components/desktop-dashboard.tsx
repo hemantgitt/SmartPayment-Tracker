@@ -27,16 +27,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { formatINR, formatINRCompact } from "@/lib/format"
-import {
-  clients,
-  getClientName,
-  getMonthlyData,
-  getOverdueInvoices,
-  invoices as allInvoices,
-  MOCK_TODAY,
-  updateInvoice,
-  type Invoice,
-} from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
+import { useMarkPaid } from "@/components/invoices/use-mark-paid"
+import type { Invoice } from "@/lib/mock-data"
 import { useUser } from "@/components/user-provider"
 import { cn } from "@/lib/utils"
 import {
@@ -49,7 +42,7 @@ import {
 import { RevenueCard } from "@/components/dashboard/revenue-card"
 import { RecentInvoicesCard } from "@/components/dashboard/recent-invoices-card"
 
-/* ---------- Numbers come from lib/mock-data (same source as the other pages) ---------- */
+/* ---------- Numbers come from the signed-in user's invoices in the database ---------- */
 const inr = formatINR
 
 /** Signed month-over-month change, e.g. { text: "+8%", down: false }. */
@@ -60,10 +53,16 @@ function change(cur: number, prev: number) {
 }
 
 type Range = "month" | "quarter" | "year"
-const ranges: { value: Range; label: string; from: string; months: number }[] = [
-  { value: "month", label: "This month", from: "2026-12-01", months: 1 },
-  { value: "quarter", label: "Last 3 months", from: "2026-10-01", months: 3 },
-  { value: "year", label: "This year", from: "2026-01-01", months: 12 },
+/** First day of the month `back` months before today's month, as yyyy-mm-dd. */
+function monthStart(today: string, back: number) {
+  const [y, m] = today.split("-").map(Number)
+  const d = new Date(y, m - 1 - back, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`
+}
+const ranges: { value: Range; label: string; months: number }[] = [
+  { value: "month", label: "This month", months: 1 },
+  { value: "quarter", label: "Last 3 months", months: 3 },
+  { value: "year", label: "This year", months: 12 },
 ]
 
 type Filter = "all" | "paid" | "sent" | "overdue"
@@ -128,6 +127,7 @@ function NeedsAttention({
   items: Invoice[]
   onMarkPaid: (inv: Invoice) => void
 }) {
+  const { getClient, getClientName } = useData()
   if (items.length === 0) return null
   return (
     <section
@@ -171,7 +171,7 @@ function NeedsAttention({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => remindOnWhatsApp(inv)}
+                  onClick={() => remindOnWhatsApp(inv, getClient(inv.clientId))}
                 >
                   <SendIcon /> Remind on WhatsApp
                 </Button>
@@ -190,41 +190,35 @@ function NeedsAttention({
 /* ---------- Page ---------- */
 export function DesktopDashboard() {
   const user = useUser()
+  const {
+    invoices: allInvoices,
+    clients,
+    today,
+    getClient,
+    getOverdueInvoices,
+    getMonthlyData,
+  } = useData()
+  const markPaid = useMarkPaid()
   const [hidden, setHidden] = React.useState(false)
-  const [, setVersion] = React.useState(0) // re-render after mutating the mock data
 
   const [range, setRange] = React.useState<Range>("year")
   const late = getOverdueInvoices() // live line is range-independent, like the bell
   // Needs attention ignores the date range, like the live line above.
   const attention = getAttention(allInvoices)
-  const markPaid = (inv: Invoice) => {
-    const before = inv.status
-    const beforePaid = inv.paidDate
-    updateInvoice(inv.id, { status: "paid", paidDate: MOCK_TODAY })
-    setVersion((v) => v + 1)
-    toast.success(`${inv.id} marked as paid`, {
-      action: {
-        label: "Undo",
-        onClick: () => {
-          updateInvoice(inv.id, { status: before, paidDate: beforePaid })
-          setVersion((v) => v + 1)
-        },
-      },
-    })
-  }
   const sendReminder = () => {
     const first = attention[0]
     if (!first) return toast("Nothing to remind: no overdue or upcoming invoices")
     document
       .getElementById("needs-attention")
       ?.scrollIntoView({ behavior: "smooth", block: "start" })
-    remindOnWhatsApp(first)
+    remindOnWhatsApp(first, getClient(first.clientId))
   }
   const r = ranges.find((x) => x.value === range)!
 
   // Everything on the dashboard reads from the invoices issued inside the range.
+  const from = r.value === "year" ? `${today.slice(0, 4)}-01-01` : monthStart(today, r.months - 1)
   const invoices = allInvoices.filter(
-    (i) => i.issueDate >= r.from && i.issueDate <= MOCK_TODAY
+    (i) => i.issueDate >= from && i.issueDate <= today
   )
   const tot = (st: Filter) => {
     const l = invoices.filter((i) => i.status === st)
@@ -234,12 +228,9 @@ export function DesktopDashboard() {
     revenue: tot("paid"),
     pending: tot("sent"),
     overdue: tot("overdue"),
-    clients: {
-      total: clients.length,
-      billedRecently: new Set(invoices.map((i) => i.clientId)).size,
-    },
+    clients: { total: clients.length },
   }
-  const months = getMonthlyData().slice(-r.months)
+  const months = getMonthlyData(r.months)
   const last = months[months.length - 1]
   const prev = months[months.length - 2] ?? { collected: 0 }
   const outstanding = s.pending.amount + s.overdue.amount
@@ -451,7 +442,7 @@ export function DesktopDashboard() {
                 {s.clients.total}
               </p>
               <p className="mt-1 text-sm text-white/80">
-                {s.clients.billedRecently} billed since Oct
+                {s.clients.total === 1 ? "client" : "clients"} in your list
               </p>
               <div className="mt-4 flex items-center">
                 {clients.slice(0, 5).map((c, i) => (

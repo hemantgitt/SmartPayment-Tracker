@@ -38,13 +38,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { formatDate, formatINR } from "@/lib/format"
-import {
-  deleteInvoice,
-  getClient,
-  getInvoice,
-  MOCK_TODAY,
-  updateInvoice,
-} from "@/lib/mock-data"
+import { deleteInvoiceAction, setInvoiceStatusAction } from "@/app/actions/invoices"
+import { useData } from "@/components/data-provider"
+import { useMarkPaid } from "@/components/invoices/use-mark-paid"
+import { todayISO } from "@/lib/today"
 
 const NOT_FOUND = (
   <InvoiceNotFound
@@ -56,8 +53,9 @@ const NOT_FOUND = (
 
 export function InvoiceDetailView({ id }: { id: string }) {
   const router = useRouter()
-  // The mock data is mutated in place, so re-render after each change.
-  const [, refresh] = React.useReducer((n: number) => n + 1, 0)
+  const { getClient, getInvoice } = useData()
+  const markPaidWithUndo = useMarkPaid()
+  const [busy, startTransition] = React.useTransition()
   const [confirmingDelete, setConfirmingDelete] = React.useState(false)
 
   const invoice = getInvoice(id)
@@ -70,20 +68,20 @@ export function InvoiceDetailView({ id }: { id: string }) {
 
   function send() {
     if (!invoice) return
-    if (isDraft) updateInvoice(invoice.id, { status: "sent" })
-    toast.success(isDraft ? `${invoice.id} sent` : `${invoice.id} sent again`, {
-      description: client ? `Emailed to ${client.email}` : undefined,
+    const inv = invoice
+    startTransition(async () => {
+      if (isDraft) {
+        const res = await setInvoiceStatusAction(inv.id, "sent")
+        if (!res.ok) return void toast.error(res.error)
+      }
+      toast.success(isDraft ? `${inv.id} sent` : `${inv.id} sent again`, {
+        description: client ? `Emailed to ${client.email}` : undefined,
+      })
     })
-    refresh()
   }
 
   function markPaid() {
-    if (!invoice) return
-    updateInvoice(invoice.id, { status: "paid" })
-    toast.success(`${invoice.id} marked as paid`, {
-      description: formatINR(invoice.amount),
-    })
-    refresh()
+    if (invoice) markPaidWithUndo(invoice)
   }
 
   function copyLink() {
@@ -97,9 +95,17 @@ export function InvoiceDetailView({ id }: { id: string }) {
 
   function confirmDelete() {
     if (!invoice) return
-    deleteInvoice(invoice.id)
-    toast.success(`${invoice.id} deleted`)
-    router.push("/dashboard/invoices")
+    const inv = invoice
+    startTransition(async () => {
+      const res = await deleteInvoiceAction(inv.id)
+      if (!res.ok) {
+        toast.error(res.error)
+        setConfirmingDelete(false)
+        return
+      }
+      toast.success(`${inv.id} deleted`)
+      router.push("/dashboard/invoices")
+    })
   }
 
   return (
@@ -162,7 +168,7 @@ export function InvoiceDetailView({ id }: { id: string }) {
       <StatusBanner status={invoice.status} dueDate={invoice.dueDate} />
 
       <div className="mx-auto w-full max-w-3xl max-md:pb-20">
-        <InvoiceDocument {...toDocumentProps(invoice)} />
+        <InvoiceDocument {...toDocumentProps(invoice, client)} />
       </div>
 
       {/* Phones: one clear primary action plus a menu, pinned above the nav. */}
@@ -241,7 +247,7 @@ export function InvoiceDetailView({ id }: { id: string }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
+            <AlertDialogAction variant="destructive" onClick={confirmDelete} disabled={busy}>
               Delete invoice
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -266,7 +272,7 @@ function StatusBanner({
   status: string
   dueDate: string
 }) {
-  const days = dayDiff(MOCK_TODAY, dueDate)
+  const days = dayDiff(todayISO(), dueDate)
   const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`
   const tone = {
     draft: {

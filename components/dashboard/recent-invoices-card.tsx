@@ -30,7 +30,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { formatINR } from "@/lib/format"
-import { getClientName, type Invoice, type InvoiceStatus } from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
+import type { Invoice, InvoiceStatus } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 type Filter = "all" | "paid" | "sent" | "overdue"
@@ -128,6 +129,7 @@ export function RecentInvoicesCard({
   onMarkPaid: (inv: Invoice) => void
   className?: string
 }) {
+  const { getClient, getClientName } = useData()
   const [tab, setTab] = React.useState<Filter>("all")
 
   const billed = invoices
@@ -210,7 +212,7 @@ export function RecentInvoicesCard({
                   <EyeIcon />
                 </RowAction>
                 {open && (
-                  <RowAction label="Remind on WhatsApp" onClick={() => remindOnWhatsApp(inv)}>
+                  <RowAction label="Remind on WhatsApp" onClick={() => remindOnWhatsApp(inv, getClient(inv.clientId))}>
                     <SendIcon />
                   </RowAction>
                 )}
@@ -247,7 +249,7 @@ export function RecentInvoicesCard({
                     <EyeIcon /> View
                   </DropdownMenuItem>
                   {open && (
-                    <DropdownMenuItem onClick={() => remindOnWhatsApp(inv)}>
+                    <DropdownMenuItem onClick={() => remindOnWhatsApp(inv, getClient(inv.clientId))}>
                       <SendIcon /> Remind on WhatsApp
                     </DropdownMenuItem>
                   )}

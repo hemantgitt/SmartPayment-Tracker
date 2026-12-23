@@ -10,11 +10,16 @@ import { toDocumentProps } from "@/components/invoices/invoice-document-data"
 import { InvoiceNotFound } from "@/components/invoices/invoice-not-found"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { calculateInvoice } from "@/lib/invoice-calc"
-import { getInvoiceLineItems, getPublicInvoice } from "@/lib/mock-data"
+import { getInvoiceLineItems } from "@/lib/data-helpers"
+import type { Client, Invoice } from "@/lib/mock-data"
 
-export function PublicInvoiceView({ publicId }: { publicId: string }) {
-  const invoice = getPublicInvoice(publicId)
-
+export function PublicInvoiceView({
+  invoice,
+  client,
+}: {
+  invoice: Invoice | null
+  client: Client | undefined
+}) {
   if (!invoice)
     return (
       <div className="mx-auto w-full max-w-md">
@@ -25,7 +30,7 @@ export function PublicInvoiceView({ publicId }: { publicId: string }) {
       </div>
     )
 
-  const props = toDocumentProps(invoice)
+  const props = toDocumentProps(invoice, client)
   const canPay = invoice.status === "sent" || invoice.status === "overdue"
   const totalPaise = calculateInvoice(
     getInvoiceLineItems(invoice),

@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/chart"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatINR, formatINRCompact } from "@/lib/format"
-import { invoices, MOCK_TODAY } from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
+import type { Invoice } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 type Period = "6M" | "1Y"
@@ -29,8 +30,8 @@ const chartConfig = {
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
 
 /** The last `n` months ending with the month of "today". */
-function lastMonths(n: number): Point[] {
-  const [y, m] = MOCK_TODAY.split("-").map(Number)
+function lastMonths(n: number, invoices: Invoice[], today: string): Point[] {
+  const [y, m] = today.split("-").map(Number)
   return Array.from({ length: n }, (_, k) => {
     const d = new Date(y, m - 1 - (n - 1 - k), 1)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
@@ -108,7 +109,8 @@ function RevenueTooltip({
 export function RevenueCard({ className }: { className?: string }) {
   const [period, setPeriod] = React.useState<Period>("6M")
   const gradId = React.useId().replace(/:/g, "")
-  const data = lastMonths(period === "6M" ? 6 : 12)
+  const { invoices, today } = useData()
+  const data = lastMonths(period === "6M" ? 6 : 12, invoices, today)
   const total = data.reduce((t, d) => t + d.value, 0)
   const { top, ticks } = niceAxis(Math.max(...data.map((d) => d.value)))
 

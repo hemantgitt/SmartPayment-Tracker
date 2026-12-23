@@ -7,7 +7,9 @@ import { TopNav } from "@/components/top-nav"
 import { MobileNav } from "@/components/mobile-nav"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { UserProvider } from "@/components/user-provider"
+import { DataProvider } from "@/components/data-provider"
 import { db } from "@/lib/db"
+import { loadUserData } from "@/lib/invoice-queries"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // proxy.ts already sends visitors without a session to /login; this loads who they are.
@@ -18,9 +20,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     select: { id: true, name: true, email: true, phone: true, image: true },
   })
   if (!user) redirect("/login") // account was deleted but the cookie is still valid
+  const { clients, invoices } = await loadUserData(user.id)
 
   return (
     <UserProvider user={user}>
+      <DataProvider clients={clients} invoices={invoices}>
       <SidebarProvider
         style={
           {
@@ -37,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </SidebarInset>
         <MobileNav />
       </SidebarProvider>
+      </DataProvider>
     </UserProvider>
   )
 }
