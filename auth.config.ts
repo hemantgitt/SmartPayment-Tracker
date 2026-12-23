@@ -1,7 +1,7 @@
 import type { NextAuthConfig } from "next-auth"
 
 // Edge-safe part of the auth config (no database, no bcrypt). Used by proxy.ts.
-const PUBLIC_PREFIXES = ["/login", "/signup", "/invoice/"]
+const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot-password", "/reset-password", "/invoice/"]
 
 export const authConfig = {
   trustHost: true, // the app runs behind Vercel's proxy; also lets `next start` work on localhost
