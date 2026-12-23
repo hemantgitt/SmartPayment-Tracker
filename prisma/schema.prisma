@@ -25,6 +25,10 @@ model User {
   phone        String  @default("")
   image        String  @default("") // avatar data URL or URL
 
+  // Forgot password: only a hash of the emailed token is stored, and it expires.
+  resetTokenHash String?   @unique
+  resetExpiresAt DateTime?
+
   business Business?
   clients  Client[]
   invoices Invoice[]

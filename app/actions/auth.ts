@@ -1,11 +1,14 @@
 "use server"
 
+import { createHash, randomBytes } from "node:crypto"
 import bcrypt from "bcryptjs"
+import { headers } from "next/headers"
 import { AuthError } from "next-auth"
 
 import { signIn, signOut } from "@/auth"
 import { db } from "@/lib/db"
-import { loginSchema, validateSignup, type SignupErrors } from "@/lib/auth-validation"
+import { loginSchema, normalizeEmail, PASSWORD_MIN, validateSignup, type SignupErrors } from "@/lib/auth-validation"
+import { sendEmail } from "@/lib/email"
 
 export type AuthResult = { ok: true } | { ok: false; error?: string; fields?: SignupErrors }
 
@@ -57,4 +60,61 @@ export async function signupAction(raw: {
 
 export async function logoutAction() {
   await signOut({ redirect: false })
+}
+
+const sha256 = (v: string) => createHash("sha256").update(v).digest("hex")
+const RESET_MINUTES = 60
+
+/** Always answers "ok" so nobody can use this form to find out which emails have an account. */
+export async function requestPasswordResetAction(rawEmail: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const email = normalizeEmail(rawEmail)
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, error: "Enter a valid email address." }
+  try {
+    const user = await db.user.findUnique({ where: { email }, select: { id: true } })
+    if (user) {
+      const token = randomBytes(32).toString("hex")
+      await db.user.update({
+        where: { id: user.id },
+        data: { resetTokenHash: sha256(token), resetExpiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) },
+      })
+      const h = await headers()
+      const host = h.get("host") ?? "localhost:3000"
+      const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")
+      const link = `${proto}://${host}/reset-password?token=${token}`
+      await sendEmail({
+        to: email,
+        subject: "Reset your Paylane password",
+        html: `<p>We got a request to reset your password.</p><p><a href="${link}">Choose a new password</a></p><p>This link works for ${RESET_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p>`,
+      })
+    }
+    return { ok: true }
+  } catch (e) {
+    console.error("[auth] reset request failed:", e)
+    return { ok: false, error: "Something went wrong. Please try again." }
+  }
+}
+
+export async function resetPasswordAction(input: {
+  token: string
+  password: string
+  confirm: string
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (input.password.length < PASSWORD_MIN)
+    return { ok: false, error: `Password must be at least ${PASSWORD_MIN} characters.` }
+  if (input.password.length > 72) return { ok: false, error: "Password must be 72 characters or fewer." }
+  if (input.password !== input.confirm) return { ok: false, error: "Passwords don't match." }
+  try {
+    const user = await db.user.findUnique({ where: { resetTokenHash: sha256(input.token) } })
+    if (!user?.resetExpiresAt || user.resetExpiresAt < new Date())
+      return { ok: false, error: "This reset link is invalid or has expired. Request a new one." }
+    await db.user.update({
+      where: { id: user.id },
+      // One use only: the token is cleared together with the password change.
+      data: { passwordHash: await bcrypt.hash(input.password, 12), resetTokenHash: null, resetExpiresAt: null },
+    })
+    return { ok: true }
+  } catch (e) {
+    console.error("[auth] reset failed:", e)
+    return { ok: false, error: "Couldn't reset your password. Please try again." }
+  }
 }

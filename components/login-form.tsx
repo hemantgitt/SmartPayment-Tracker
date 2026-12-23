@@ -96,15 +96,12 @@ export function LoginForm({
               <Field data-invalid={!!errors.password || undefined}>
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toast.info("Password reset isn't available yet.")
-                    }
+                  <Link
+                    href="/forgot-password"
                     className="ml-auto text-sm underline-offset-4 hover:underline"
                   >
                     Forgot your password?
-                  </button>
+                  </Link>
                 </div>
                 <div className="relative">
                   <Input
