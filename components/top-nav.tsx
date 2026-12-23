@@ -150,11 +150,15 @@ export function TopNav() {
   const user = useUser()
   const [profileOpen, setProfileOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(false)
-  const [mac, setMac] = React.useState(false)
+  // Server render assumes "not a Mac"; the browser value is read after hydration.
+  const mac = React.useSyncExternalStore(
+    () => () => {},
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false
+  )
   const [, setVersion] = React.useState(0) // re-render after the profile is saved
 
   React.useEffect(() => {
-    setMac(/Mac|iPhone|iPad/.test(navigator.platform))
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()

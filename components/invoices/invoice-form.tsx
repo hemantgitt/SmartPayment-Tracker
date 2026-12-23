@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CheckCircle2Icon, PlusIcon, Trash2Icon } from "lucide-react"
+import { AlertTriangleIcon, CheckCircle2Icon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { ClientAvatar } from "@/components/client-avatar"
@@ -90,6 +90,15 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
   const router = useRouter()
   const { clients, business, settings, isIntraState, getNextInvoiceNumber } = useData()
   const [saving, startSaving] = React.useTransition()
+  // These print on every invoice, so tell the user before they create one without them.
+  const missingBusiness = [
+    ["GSTIN", business.gstin],
+    ["address", business.address],
+    ["state", business.state],
+    ["bank details", business.bank.accountNumber && business.bank.ifsc],
+  ]
+    .filter(([, v]) => !v)
+    .map(([label]) => label)
   const editing = !!invoice
   // Keys for rows added later; the initial rows use item-1..n.
   const nextKey = React.useRef(1000)
@@ -212,6 +221,26 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
             pane === "preview" && "max-lg:hidden"
           )}
         >
+          {missingBusiness.length > 0 && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm"
+            >
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+              <p className="min-w-0 flex-1">
+                <span className="font-medium">Your business details are incomplete.</span>{" "}
+                <span className="text-muted-foreground">
+                  Add your {missingBusiness.join(", ")} so they appear on this invoice.
+                </span>{" "}
+                <Link
+                  href="/dashboard/settings"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Open Settings
+                </Link>
+              </p>
+            </div>
+          )}
           <Section
             step={1}
             title="Invoice details"

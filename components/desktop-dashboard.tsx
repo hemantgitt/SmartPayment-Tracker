@@ -119,6 +119,58 @@ function Stat({
   )
 }
 
+/* ---------- Outstanding by age ---------- */
+type AgeBucket = { label: string; amount: number; count: number; bar: string; dot: string }
+
+/** Unpaid invoices split by how late they are (relative to today), so it always adds up to "Total outstanding". */
+function ageBuckets(unpaid: Invoice[], daysFromToday: (iso: string) => number): AgeBucket[] {
+  const b: AgeBucket[] = [
+    { label: "Not due", amount: 0, count: 0, bar: "bg-primary/40", dot: "bg-primary/40" },
+    { label: "1–30 days", amount: 0, count: 0, bar: "bg-warning", dot: "bg-warning" },
+    { label: "31–60 days", amount: 0, count: 0, bar: "bg-destructive/60", dot: "bg-destructive/60" },
+    { label: "60+ days", amount: 0, count: 0, bar: "bg-destructive", dot: "bg-destructive" },
+  ]
+  for (const inv of unpaid) {
+    const late = -daysFromToday(inv.dueDate)
+    const i = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3
+    b[i].amount += inv.amount
+    b[i].count += 1
+  }
+  return b
+}
+
+function AgeingBar({ buckets }: { buckets: AgeBucket[] }) {
+  const total = buckets.reduce((t, x) => t + x.amount, 0)
+  return (
+    <div className="mt-6">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" role="img"
+        aria-label={total ? "Outstanding amount by how late it is" : "Nothing outstanding"}>
+        {buckets.map((x) =>
+          x.amount > 0 ? (
+            <span key={x.label} className={cn("h-full rounded-full", x.bar)} style={{ flexGrow: x.amount }} />
+          ) : null
+        )}
+      </div>
+      <dl className="mt-3 grid grid-cols-4 gap-2">
+        {buckets.map((x) => (
+          <div key={x.label} className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className={cn("size-2 shrink-0 rounded-full", x.dot)} />
+              <span className="truncate">{x.label}</span>
+            </dt>
+            <dd className="mt-0.5 truncate text-sm font-medium tabular-nums">
+              {formatINRCompact(x.amount)}
+            </dd>
+            <dd className="text-xs text-muted-foreground tabular-nums">
+              {x.count} {x.count === 1 ? "invoice" : "invoices"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 /* ---------- Needs attention ---------- */
 function NeedsAttention({
   items,
@@ -194,15 +246,14 @@ export function DesktopDashboard() {
     invoices: allInvoices,
     clients,
     today,
+    daysFromToday,
     getClient,
-    getOverdueInvoices,
     getMonthlyData,
   } = useData()
   const markPaid = useMarkPaid()
   const [hidden, setHidden] = React.useState(false)
 
   const [range, setRange] = React.useState<Range>("year")
-  const late = getOverdueInvoices() // live line is range-independent, like the bell
   // Needs attention ignores the date range, like the live line above.
   const attention = getAttention(allInvoices)
   const sendReminder = () => {
@@ -234,8 +285,14 @@ export function DesktopDashboard() {
   const last = months[months.length - 1]
   const prev = months[months.length - 2] ?? { collected: 0 }
   const outstanding = s.pending.amount + s.overdue.amount
-  const billed = s.revenue.amount + outstanding
-  const share = (n: number) => (billed ? Math.round((n / billed) * 100) : 0)
+  const ageing = ageBuckets(
+    invoices.filter((i) => i.status === "sent" || i.status === "overdue"),
+    daysFromToday
+  )
+  // The next invoice that falls due (not late yet), whatever the date range.
+  const nextDue = allInvoices
+    .filter((i) => i.status === "sent")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
   const collectedChange = change(last.collected, prev.collected)
 
   return (
@@ -247,9 +304,11 @@ export function DesktopDashboard() {
             Hello, {user.name.split(" ")[0]}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {late.length === 0
-              ? "No invoices overdue"
-              : `${late.length} ${late.length === 1 ? "invoice" : "invoices"} overdue · ${inr(late.reduce((t, i) => t + i.amount, 0))}`}
+            {new Date(today + "T00:00:00").toLocaleDateString("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
           </p>
         </div>
         <Select value={range} onValueChange={(v) => v && setRange(v as Range)}>
@@ -297,22 +356,7 @@ export function DesktopDashboard() {
                 )}
               </button>
             </div>
-            <div className="mt-4 flex items-end justify-between">
-              <Delta value={inr(s.overdue.amount)} label="overdue" down />
-              {/* decorative mini bars */}
-              <div aria-hidden className="flex items-end gap-1.5">
-                {[2, 3, 2, 4, 3, 6, 5, 8, 7, 10].map((h, i) => (
-                  <span
-                    key={i}
-                    className={cn(
-                      "w-3.5 rounded-sm",
-                      i > 6 ? "bg-primary/70" : "bg-primary/15"
-                    )}
-                    style={{ height: h * 4 }}
-                  />
-                ))}
-              </div>
-            </div>
+            <AgeingBar buckets={ageing} />
             <div className="mt-5 grid grid-cols-3 gap-3">
               <Link
                 href="/dashboard/invoices/new"
@@ -372,42 +416,30 @@ export function DesktopDashboard() {
                 label="awaiting payment"
               />
             </div>
-            <div className="mt-6">
-              <div
-                className="grid gap-0.5 text-center text-sm text-muted-foreground"
-                style={{
-                  gridTemplateColumns: `${Math.max(share(s.revenue.amount), 8)}fr ${Math.max(share(s.pending.amount), 8)}fr ${Math.max(share(s.overdue.amount), 8)}fr`,
-                }}
-              >
-                <span>{share(s.revenue.amount)}%</span>
-                <span>
-                  <span className="rounded-full bg-primary px-3 py-1 text-xs text-primary-foreground">
-                    {formatINRCompact(s.pending.amount)}
-                  </span>
-                </span>
-                <span>{share(s.overdue.amount)}%</span>
-              </div>
-              <div
-                className="mt-2 grid h-1.5 gap-0.5"
-                style={{
-                  gridTemplateColumns: `${Math.max(share(s.revenue.amount), 8)}fr ${Math.max(share(s.pending.amount), 8)}fr ${Math.max(share(s.overdue.amount), 8)}fr`,
-                }}
-              >
-                <span className="rounded-full bg-success" />
-                <span className="rounded-full bg-primary" />
-                <span className="rounded-full bg-destructive" />
-              </div>
-              <div className="mt-3 flex justify-between text-sm text-muted-foreground">
-                {[
-                  ["Paid", "bg-success"],
-                  ["Pending", "bg-primary"],
-                  ["Overdue", "bg-destructive"],
-                ].map(([l, c]) => (
-                  <span key={l} className="flex items-center gap-2">
-                    <span className={cn("size-2 rounded-full", c)} /> {l}
-                  </span>
-                ))}
-              </div>
+            <div className="mt-6 border-t pt-4 text-sm">
+              {nextDue ? (
+                <>
+                  <p className="text-muted-foreground">Next due</p>
+                  <Link
+                    href={`/dashboard/invoices/${nextDue.id}`}
+                    className="mt-1 flex items-baseline justify-between gap-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {getClient(nextDue.clientId)?.name ?? "Unknown client"}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {nextDue.id} · {dueText(nextDue)}
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums">
+                      {inr(nextDue.amount)}
+                    </span>
+                  </Link>
+                </>
+              ) : (
+                <p className="text-muted-foreground">No upcoming due dates.</p>
+              )}
             </div>
           </section>
 
