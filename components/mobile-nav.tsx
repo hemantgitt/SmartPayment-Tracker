@@ -6,7 +6,7 @@ import {
   FileTextIcon,
   HomeIcon,
   PlusIcon,
-  Settings2Icon,
+  SettingsIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -20,7 +20,7 @@ const tabs = [
   { title: "Home", url: "/", icon: HomeIcon },
   { title: "Invoices", url: "/dashboard/invoices", icon: FileTextIcon },
   { title: "Clients", url: "/dashboard/clients", icon: UsersIcon },
-  { title: "Settings", url: "/dashboard/settings", icon: Settings2Icon },
+  { title: "Settings", url: "/dashboard/settings", icon: SettingsIcon },
 ]
 
 function isActive(pathname: string, url: string) {
@@ -43,44 +43,57 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Primary"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
     >
-      <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2">
-        <ul className="flex h-14 flex-1 items-center justify-between rounded-full bg-card/95 px-1.5 shadow-lg ring-1 ring-foreground/10 backdrop-blur">
-          {tabs.map(({ title, url, icon: Icon }) => {
-            const active = isActive(pathname, url)
-            return (
-              <li key={url}>
-                <Link
-                  href={url}
-                  aria-label={title}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex h-11 items-center justify-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground active:bg-muted/60"
-                  )}
-                >
-                  <Icon className="size-5" />
-                  {active && title}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-        <Link
-          href={NEW_INVOICE}
-          aria-label="New invoice"
-          aria-current={pathname.startsWith(NEW_INVOICE) ? "page" : undefined}
-          className={buttonVariants({
-            size: "icon-lg",
-            className: "size-14 shrink-0 rounded-full shadow-lg max-md:size-14",
-          })}
-        >
-          <PlusIcon className="size-6" />
-        </Link>
-      </div>
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-5 items-center px-1">
+        {tabs.slice(0, 2).map((t) => (
+          <TabLink key={t.url} {...t} active={isActive(pathname, t.url)} />
+        ))}
+        <li className="flex justify-center">
+          <Link
+            href={NEW_INVOICE}
+            aria-label="New invoice"
+            aria-current={pathname.startsWith(NEW_INVOICE) ? "page" : undefined}
+            className={buttonVariants({
+              size: "icon-lg",
+              className: "-mt-5 size-14 rounded-full shadow-lg ring-4 ring-card max-md:size-14",
+            })}
+          >
+            <PlusIcon className="size-6" />
+          </Link>
+        </li>
+        {tabs.slice(2).map((t) => (
+          <TabLink key={t.url} {...t} active={isActive(pathname, t.url)} />
+        ))}
+      </ul>
     </nav>
+  )
+}
+
+function TabLink({
+  title,
+  url,
+  icon: Icon,
+  active,
+}: {
+  title: string
+  url: string
+  icon: typeof HomeIcon
+  active: boolean
+}) {
+  return (
+    <li>
+      <Link
+        href={url}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
+          active ? "text-primary" : "text-muted-foreground active:text-foreground"
+        )}
+      >
+        <Icon className="size-5" />
+        {title}
+      </Link>
+    </li>
   )
 }

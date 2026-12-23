@@ -3,6 +3,7 @@
 import * as React from "react"
 import { SearchIcon } from "lucide-react"
 
+import { MobileAccountMenu } from "@/components/mobile-account-menu"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { LazySearchPalette } from "@/components/lazy-dialogs"
 import { Button } from "@/components/ui/button"
@@ -10,10 +11,17 @@ import { Button } from "@/components/ui/button"
 const circle = "size-9 rounded-full border bg-card hover:bg-card/70"
 
 /** Phone app bar: search and notifications, same look as the dashboard's. */
-export function MobileHeaderActions() {
+export function MobileHeaderActions({
+  hideSearch = false,
+  hideBell = false,
+}: {
+  hideSearch?: boolean
+  hideBell?: boolean
+}) {
   const [open, setOpen] = React.useState(false)
   return (
     <div className="flex items-center gap-2 md:hidden">
+      {!hideSearch && (
       <Button
         variant="ghost"
         size="icon"
@@ -23,8 +31,10 @@ export function MobileHeaderActions() {
       >
         <SearchIcon />
       </Button>
+      )}
       <LazySearchPalette open={open} onOpenChange={setOpen} />
-      <NotificationsBell className={circle} />
+      {!hideBell && <NotificationsBell className={circle} />}
+      <MobileAccountMenu className="size-9" />
     </div>
   )
 }

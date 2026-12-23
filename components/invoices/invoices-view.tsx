@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { ClientAvatar } from "@/components/client-avatar"
 import { InvoiceStatusPill, statusLabel } from "@/components/invoice-status-badge"
 import { InvoiceActions } from "@/components/invoices/invoice-actions"
+import { InvoicesMobile } from "@/components/invoices/invoices-mobile"
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet"
 import {
   DateRangeFilter,
@@ -213,6 +214,8 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
 
   return (
     <>
+      <InvoicesMobile initialTab={initialTab} onDelete={setDeleting} />
+      <div className="contents max-md:hidden">
       {/* Title + primary action. The page title itself lives in the app bar below xl. */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
@@ -245,13 +248,13 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
               type="button"
               aria-pressed={active}
               onClick={() => setTab(active ? "all" : c.tab)}
-              className={`flex flex-col gap-1 rounded-2xl bg-card p-4 text-left shadow-sm ring-1 transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring ${active ? "ring-2 ring-primary" : "ring-foreground/5"}`}
+              className={`flex flex-col gap-0.5 rounded-2xl bg-card p-3.5 text-left lg:gap-1 lg:p-4 shadow-sm ring-1 transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring ${active ? "ring-2 ring-primary" : "ring-foreground/5"}`}
             >
               <span className="flex items-center gap-2 text-sm text-muted-foreground">
                 <span className={`size-2 rounded-full ${c.tone}`} />
                 {c.label}
               </span>
-              <span className="text-xl font-semibold tracking-tight tabular-nums">
+              <span className="text-lg font-semibold tracking-tight tabular-nums lg:text-xl">
                 {formatINR(c.data.amount)}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -272,17 +275,17 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search invoice or client…"
             aria-label="Search invoices"
-            className="pl-8"
+            className="pl-9 max-lg:h-11 max-lg:rounded-full lg:pl-8"
           />
         </div>
-        <div className="grid grid-cols-2 gap-2 lg:contents">
+        <div className="grid grid-cols-2 gap-2 max-lg:[&>:last-child]:col-span-2 lg:contents">
           <Select
             items={statusItems}
             value={tab}
             onValueChange={(v) => setTab((v ?? "all") as Tab)}
           >
             <SelectTrigger
-              className="w-full lg:w-40"
+              className="w-full max-lg:h-10 max-lg:rounded-full lg:w-40"
               aria-label="Filter by status"
             >
               <SelectValue />
@@ -304,7 +307,7 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
             onValueChange={(v) => setClientId(v ?? "all")}
           >
             <SelectTrigger
-              className="w-full lg:w-44"
+              className="w-full max-lg:h-10 max-lg:rounded-full lg:w-44"
               aria-label="Filter by client"
             >
               <SelectValue />
@@ -496,6 +499,8 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
           )}
         </div>
       )}
+
+      </div>
 
       <InvoiceViewSheet
         invoice={viewing}

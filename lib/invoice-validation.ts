@@ -1,4 +1,4 @@
-import { GST_RATES, rupeesToPaise, type LineItemInput } from "@/lib/invoice-calc"
+import { calculateInvoice, GST_RATES, rupeesToPaise, type LineItemInput } from "@/lib/invoice-calc"
 
 export type LineItemFormValues = {
   /** Stable key for React lists; not validated. */
@@ -29,6 +29,8 @@ export type InvoiceFormErrors = {
   dueDate?: string
   /** Problem with the list as a whole (e.g. it is empty). */
   items?: string
+  /** Sending needs a total above ₹0. */
+  total?: string
   /** Same length as the items array; {} for a valid row. */
   lineItems: LineItemErrors[]
   notes?: string
@@ -37,10 +39,14 @@ export type InvoiceFormErrors = {
 export const NOTES_MAX = 500
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
 
-export function validateLineItem(item: LineItemFormValues): LineItemErrors {
+/**
+ * `strict` (sending, or editing an invoice that is already out): the item needs a description and a rate.
+ * A draft (strict = false) may leave those blank; what is typed must still be a valid number.
+ */
+export function validateLineItem(item: LineItemFormValues, strict = true): LineItemErrors {
   const e: LineItemErrors = {}
 
-  if (item.description.trim().length < 2) e.description = "Describe the item or service."
+  if (strict && item.description.trim().length < 2) e.description = "Describe the item or service."
 
   const qty = Number(item.quantity)
   if (!item.quantity.trim() || !Number.isFinite(qty)) e.quantity = "Enter a quantity."
@@ -48,9 +54,10 @@ export function validateLineItem(item: LineItemFormValues): LineItemErrors {
   else if (Math.round(qty * 1000) / 1000 !== qty) e.quantity = "Up to 3 decimal places."
 
   const rate = rupeesToPaise(item.rate)
-  if (!item.rate.trim()) e.rate = "Enter a rate."
-  else if (rate === null) e.rate = "Enter an amount like 1500 or 1500.50."
-  else if (rate === 0) e.rate = "Must be more than ₹0."
+  if (!item.rate.trim()) {
+    if (strict) e.rate = "Enter a rate."
+  } else if (rate === null) e.rate = "Enter an amount like 1500 or 1500.50."
+  else if (strict && rate === 0) e.rate = "Must be more than ₹0."
 
   const disc = Number(item.discount.trim() === "" ? "0" : item.discount)
   if (!Number.isFinite(disc)) e.discount = "Enter a percentage."
@@ -62,8 +69,8 @@ export function validateLineItem(item: LineItemFormValues): LineItemErrors {
   return e
 }
 
-export function validateInvoice(v: InvoiceFormValues): InvoiceFormErrors {
-  const errors: InvoiceFormErrors = { lineItems: v.items.map(validateLineItem) }
+export function validateInvoice(v: InvoiceFormValues, strict = true): InvoiceFormErrors {
+  const errors: InvoiceFormErrors = { lineItems: v.items.map((it) => validateLineItem(it, strict)) }
 
   if (!v.clientId) errors.clientId = "Select a client."
 
@@ -74,6 +81,11 @@ export function validateInvoice(v: InvoiceFormValues): InvoiceFormErrors {
 
   if (v.items.length === 0) errors.items = "Add at least one line item."
 
+  if (strict && errors.lineItems.every((l) => Object.keys(l).length === 0)) {
+    const total = calculateInvoice(v.items.map(toLineItemInput), true).totalPaise
+    if (v.items.length > 0 && total <= 0) errors.total = "Invoice total must be more than ₹0."
+  }
+
   if (v.notes.length > NOTES_MAX) errors.notes = `Keep notes under ${NOTES_MAX} characters.`
 
   return errors
@@ -81,7 +93,7 @@ export function validateInvoice(v: InvoiceFormValues): InvoiceFormErrors {
 
 export function hasErrors(e: InvoiceFormErrors) {
   return (
-    !!(e.clientId || e.issueDate || e.dueDate || e.items || e.notes) ||
+    !!(e.clientId || e.issueDate || e.dueDate || e.items || e.total || e.notes) ||
     e.lineItems.some((l) => Object.keys(l).length > 0)
   )
 }

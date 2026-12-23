@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Clients" }
 export default function ClientsPage() {
   return (
     <>
-      <SiteHeader title="Clients" />
+      <SiteHeader title="Clients" hideSearch />
       <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
         <ClientsView />
       </div>

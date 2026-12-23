@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { PlusIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
+import { MessageCircleIcon, PlusIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -40,6 +40,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ClientAvatar } from "@/components/client-avatar"
+import { ClientCardMenu } from "@/components/clients/client-card-menu"
 import { ClientActions } from "@/components/clients/client-actions"
 import { ClientFormSheet } from "@/components/clients/client-form-sheet"
 import { formatPhone, type ClientFormValues } from "@/lib/client-validation"
@@ -51,6 +53,7 @@ import {
 } from "@/app/actions/clients"
 import { useData } from "@/components/data-provider"
 import type { Client } from "@/lib/types"
+import { titleCase } from "@/lib/utils"
 
 function Pending({ amount }: { amount: number }) {
   return amount > 0 ? (
@@ -71,7 +74,7 @@ type Change =
 
 export function ClientsView() {
   // Clients and invoices are already loaded by the app layout, so this page needs no database round trip.
-  const { clients: saved, invoices } = useData()
+  const { clients: saved, invoices, business } = useData()
   const [saving, startSaving] = React.useTransition()
   // What each client still owes: sent + overdue invoices.
   const pending = React.useMemo(() => {
@@ -90,6 +93,7 @@ export function ClientsView() {
     return rows.filter((r) => r.id !== c.id)
   })
   const [query, setQuery] = React.useState("")
+  const [chip, setChip] = React.useState<"all" | "pending" | "clear">("all")
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<Client | null>(null)
   const [deleting, setDeleting] = React.useState<Client | null>(null)
@@ -102,6 +106,28 @@ export function ClientsView() {
         )
       )
     : list
+
+  // Phones: pending clients first, then a status chip on top of the search.
+  const pendingClients = list.filter((c) => (pending[c.id] ?? 0) > 0)
+  const pendingTotal = pendingClients.reduce((n, c) => n + (pending[c.id] ?? 0), 0)
+  const mobileList = [...filtered]
+    .filter((c) => {
+      const p = pending[c.id] ?? 0
+      return chip === "all" || (chip === "pending" ? p > 0 : p === 0)
+    })
+    .sort(
+      (a, b) =>
+        (pending[b.id] ?? 0) - (pending[a.id] ?? 0) || a.name.localeCompare(b.name)
+    )
+  const chips = [
+    { value: "all", label: "All", n: list.length },
+    { value: "pending", label: "Pending", n: pendingClients.length },
+    { value: "clear", label: "All clear", n: list.length - pendingClients.length },
+  ] as const
+  const remindHref = (c: Client, amount: number) =>
+    `https://wa.me/91${c.phone}?text=${encodeURIComponent(
+      `Hi ${titleCase(c.name)}, a friendly reminder: ${formatINR(amount)} is pending with ${business.name}. Please pay at your earliest convenience. Thank you!`
+    )}`
 
   const openAdd = () => {
     setEditing(null)
@@ -161,7 +187,8 @@ export function ClientsView() {
             </CardDescription>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <div className="relative sm:w-64">
+            <div className="flex gap-2">
+            <div className="relative flex-1 sm:w-64 sm:flex-none">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -169,10 +196,18 @@ export function ClientsView() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search clients…"
                 aria-label="Search clients"
-                className="pl-8"
+                className="pl-8 max-md:h-11 max-md:rounded-full max-md:pl-9"
               />
             </div>
-            <Button onClick={openAdd}>
+            <Button
+              className="h-11 shrink-0 rounded-full px-4 text-base md:hidden"
+              onClick={openAdd}
+            >
+              <PlusIcon />
+              Add
+            </Button>
+            </div>
+            <Button onClick={openAdd} className="max-md:hidden">
               <PlusIcon />
               Add client
             </Button>
@@ -272,50 +307,110 @@ export function ClientsView() {
               </div>
 
               {/* Phones and tablets: compact rows. Tap a row to edit the client. */}
-              <ul className="flex flex-col divide-y border-y xl:hidden">
-                {filtered.map((c) => {
-                  const pending = getClientPending(c.id)
-                  return (
-                    <li
-                      key={c.id}
-                      className={`flex items-center gap-1 ${c.saving ? "pointer-events-none animate-pulse opacity-60" : ""}`}
+              <div className="flex flex-col gap-4 xl:hidden">
+                {pendingClients.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setChip(chip === "pending" ? "all" : "pending")}
+                    aria-pressed={chip === "pending"}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-warning/10 px-4 py-3 text-left ring-1 ring-warning/25 motion-safe:transition-transform motion-safe:active:scale-[0.99]"
+                  >
+                    <span className="text-sm">
+                      <span className="text-lg font-semibold tabular-nums">{formatINR(pendingTotal)}</span>{" "}
+                      <span className="text-muted-foreground">
+                        pending from {pendingClients.length}{" "}
+                        {pendingClients.length === 1 ? "client" : "clients"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-warning">
+                      {chip === "pending" ? "Show all" : "View"}
+                    </span>
+                  </button>
+                ) : (
+                  <p className="rounded-2xl bg-success/10 px-4 py-3 text-sm font-medium text-success ring-1 ring-success/25">
+                    ✓ Nothing pending. Every client is clear.
+                  </p>
+                )}
+
+                <div
+                  role="group"
+                  aria-label="Filter clients"
+                  className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 [&::-webkit-scrollbar]:hidden"
+                >
+                  {chips.map((c) => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      aria-pressed={chip === c.value}
+                      onClick={() => setChip(c.value)}
+                      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium motion-safe:transition-colors ${
+                        chip === c.value
+                          ? "border-transparent bg-foreground text-background"
+                          : "bg-card text-muted-foreground"
+                      }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => openEdit(c)}
-                        className="flex min-w-0 flex-1 flex-col gap-1 py-3 text-left active:bg-muted"
+                      {c.label}
+                      <span className="text-xs tabular-nums opacity-70">{c.n}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {mobileList.length === 0 && (
+                  <p className="rounded-2xl border border-dashed py-8 text-center text-sm text-muted-foreground">
+                    No clients in this view.
+                  </p>
+                )}
+
+                <ul className="flex flex-col gap-2.5">
+                  {mobileList.map((c) => {
+                    const owed = getClientPending(c.id)
+                    const name = titleCase(c.name)
+                    return (
+                      <li
+                        key={c.id}
+                        className={`rounded-2xl bg-card shadow-sm ring-1 ring-foreground/5 ${c.saving ? "pointer-events-none animate-pulse opacity-60 motion-reduce:animate-none" : ""}`}
                       >
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span className="truncate font-medium">{c.name}</span>
-                          <span
-                            className={
-                              "shrink-0 font-semibold tabular-nums " +
-                              (pending > 0
-                                ? ""
-                                : "font-normal text-muted-foreground")
-                            }
+                        <div className="flex items-center gap-1 pr-1">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(c)}
+                            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl p-3 text-left active:bg-muted motion-safe:transition-colors"
                           >
-                            {formatINR(pending)}
-                          </span>
-                        </span>
-                        <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                          <span className="truncate">
-                            {formatPhone(c.phone)} · {c.state}
-                          </span>
-                          <span className="shrink-0">
-                            {pending > 0 ? "Pending" : "Nothing due"}
-                          </span>
-                        </span>
-                      </button>
-                      <ClientActions
-                        client={c}
-                        onEdit={openEdit}
-                        onDelete={setDeleting}
-                      />
-                    </li>
-                  )
-                })}
-              </ul>
+                            <ClientAvatar name={name} className="size-11" />
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span className="truncate font-semibold">{name}</span>
+                              <span className="truncate text-xs text-muted-foreground">
+                                {formatPhone(c.phone)} · {c.state}
+                              </span>
+                            </span>
+                            {owed > 0 ? (
+                              <span className="shrink-0 font-semibold tabular-nums">{formatINR(owed)}</span>
+                            ) : (
+                              <span className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
+                                All clear
+                              </span>
+                            )}
+                          </button>
+                          <ClientCardMenu client={c} onEdit={openEdit} onDelete={setDeleting} />
+                        </div>
+                        {owed > 0 && (
+                          <div className="px-3 pb-3">
+                            <a
+                              href={remindHref(c, owed)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-success/15 text-sm font-medium text-success motion-safe:transition-colors active:bg-success/25"
+                            >
+                              <MessageCircleIcon className="size-4" />
+                              Remind on WhatsApp
+                            </a>
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             </>
           )}
         </CardContent>

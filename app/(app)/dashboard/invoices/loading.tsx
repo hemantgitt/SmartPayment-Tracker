@@ -1,5 +1,12 @@
-import { ListSkeleton } from "@/components/skeletons"
+import { InvoicesMobileSkeleton, ListSkeleton } from "@/components/skeletons"
 
 export default function Loading() {
-  return <ListSkeleton title="Invoices" />
+  return (
+    <>
+      <InvoicesMobileSkeleton />
+      <div className="max-md:hidden">
+        <ListSkeleton title="Invoices" />
+      </div>
+    </>
+  )
 }

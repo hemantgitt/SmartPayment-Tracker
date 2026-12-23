@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
   Loader2Icon,
   PlusIcon,
   Trash2Icon,
@@ -22,7 +23,6 @@ import { StickyActions } from "@/components/sticky-actions"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -94,7 +94,7 @@ function addDays(iso: string, days: number) {
 }
 
 /** `invoice` set = edit that invoice; omitted = create a new one. */
-export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
+export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; initialClientId?: string }) {
   const router = useRouter()
   const { clients, business, settings, isIntraState, getNextInvoiceNumber } = useData()
   const [saving, startSaving] = React.useTransition()
@@ -121,7 +121,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     if (invoice) return valuesFromInvoice(invoice)
     const today = toISODate(new Date())
     return {
-      clientId: "",
+      clientId: clients.some((c) => c.id === initialClientId) ? initialClientId! : "",
       issueDate: today,
       dueDate: addDays(today, settings.dueDays),
       items: [newItem("item-1", settings.defaultGst)],
@@ -149,8 +149,11 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     ...toLineItemInput(it),
   }))
 
-  const errors = validateInvoice(values)
+  // A draft that stays a draft may be incomplete; sending (or editing an issued invoice) may not.
+  const [strict, setStrict] = React.useState(true)
+  const errors = validateInvoice(values, strict)
   const showErrors = submitted
+  const formRef = React.useRef<HTMLFormElement>(null)
 
   const patch = (p: Partial<InvoiceFormValues>) =>
     setValues((v) => ({ ...v, ...p }))
@@ -161,9 +164,19 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     }))
 
   function save(status: Extract<InvoiceStatus, "draft" | "sent">) {
+    const isStrict = status === "sent" || (!!invoice && invoice.status !== "draft")
+    setStrict(isStrict)
     setSubmitted(true)
-    if (hasErrors(errors)) {
+    if (hasErrors(validateInvoice(values, isStrict))) {
       toast.error("Fix the highlighted fields to continue.")
+      // Once the errors have rendered, bring the first one into view.
+      window.setTimeout(() => {
+        const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')
+        if (!first) return
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        first.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
+        if (first.matches("input, textarea, button")) first.focus({ preventScroll: true })
+      }, 60)
       return
     }
     setSavingAs(status)
@@ -210,12 +223,13 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
         save("sent")
       }}
-      className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-20 lg:grid-cols-2 lg:gap-6"
+      className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-32 lg:grid-cols-2 lg:gap-6"
     >
       <ToggleGroup
         spacing={0}
@@ -378,9 +392,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
                   }
                 />
               ))}
-              {showErrors && errors.items && (
+              {showErrors && (errors.items || errors.total) && (
                 <p role="alert" className="text-sm text-destructive">
-                  {errors.items}
+                  {errors.items ?? errors.total}
                 </p>
               )}
               <Button
@@ -559,6 +573,10 @@ function LineItemRow({
 }) {
   const id = (f: string) => `${item.key}-${f}`
   const n = index + 1
+  // HSN and discount live under "More" on narrow screens; open it when they hold something or an error.
+  const [more, setMore] = React.useState(false)
+  const moreOpen =
+    more || !!item.hsn || (item.discount.trim() !== "" && Number(item.discount) !== 0) || !!errors.discount
 
   return (
     <div
@@ -587,44 +605,25 @@ function LineItemRow({
           aria-invalid={!!errors.description}
           placeholder="Website design — homepage"
           autoComplete="off"
+          enterKeyHint="next"
         />
         <FieldError>{errors.description}</FieldError>
       </Field>
 
-      <Field>
-        <FieldLabel htmlFor={id("hsn")}>HSN / SAC (optional)</FieldLabel>
-        <Input
-          id={id("hsn")}
-          inputMode="numeric"
-          value={item.hsn}
-          onChange={(e) =>
-            onChange({ hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })
-          }
-          placeholder="998314"
-          autoComplete="off"
-        />
-        <FieldDescription>
-          HSN code for goods, SAC code for services. Ask your CA if unsure.
-        </FieldDescription>
-      </Field>
-
-      <div className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
+      <div className="grid grid-cols-[0.8fr_1.4fr_1fr] gap-2.5">
         <Field data-invalid={!!errors.quantity}>
-          <FieldLabel htmlFor={id("qty")}>Quantity</FieldLabel>
+          <FieldLabel htmlFor={id("qty")}>Qty</FieldLabel>
           <Input
             id={id("qty")}
             inputMode="decimal"
             value={item.quantity}
             onChange={(e) => onChange({ quantity: e.target.value })}
             aria-invalid={!!errors.quantity}
+            className="max-md:text-base"
           />
-          <FieldError>{errors.quantity}</FieldError>
         </Field>
 
-        <Field
-          data-invalid={!!errors.rate}
-          className="order-first @lg:order-none"
-        >
+        <Field data-invalid={!!errors.rate}>
           <FieldLabel htmlFor={id("rate")}>Rate (₹)</FieldLabel>
           <Input
             id={id("rate")}
@@ -633,24 +632,12 @@ function LineItemRow({
             onChange={(e) => onChange({ rate: e.target.value })}
             aria-invalid={!!errors.rate}
             placeholder="0.00"
+            className="max-md:text-base"
           />
-          <FieldError>{errors.rate}</FieldError>
-        </Field>
-
-        <Field data-invalid={!!errors.discount}>
-          <FieldLabel htmlFor={id("disc")}>Discount %</FieldLabel>
-          <Input
-            id={id("disc")}
-            inputMode="decimal"
-            value={item.discount}
-            onChange={(e) => onChange({ discount: e.target.value })}
-            aria-invalid={!!errors.discount}
-          />
-          <FieldError>{errors.discount}</FieldError>
         </Field>
 
         <Field data-invalid={!!errors.gst}>
-          <FieldLabel htmlFor={id("gst")}>GST %</FieldLabel>
+          <FieldLabel htmlFor={id("gst")}>GST</FieldLabel>
           <Select
             items={gstItems}
             value={item.gst}
@@ -658,7 +645,7 @@ function LineItemRow({
           >
             <SelectTrigger
               id={id("gst")}
-              className="w-full"
+              className="w-full max-md:text-base"
               aria-invalid={!!errors.gst}
             >
               <SelectValue />
@@ -671,7 +658,51 @@ function LineItemRow({
               ))}
             </SelectContent>
           </Select>
-          <FieldError>{errors.gst}</FieldError>
+        </Field>
+      </div>
+      {(errors.quantity || errors.rate || errors.gst) && (
+        <p role="alert" className="-mt-1 text-sm text-destructive">
+          {errors.quantity ?? errors.rate ?? errors.gst}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setMore((m) => !m)}
+        aria-expanded={moreOpen}
+        className="-my-1 flex h-11 w-fit items-center gap-1 text-sm font-medium text-primary @lg:hidden"
+      >
+        More
+        <ChevronDownIcon
+          className={cn("size-4 motion-safe:transition-transform", moreOpen && "rotate-180")}
+        />
+      </button>
+      <div className={cn("grid-cols-2 gap-2.5 @lg:grid", moreOpen ? "grid" : "hidden")}>
+        <Field>
+          <FieldLabel htmlFor={id("hsn")}>HSN / SAC</FieldLabel>
+          <Input
+            id={id("hsn")}
+            inputMode="numeric"
+            value={item.hsn}
+            onChange={(e) =>
+              onChange({ hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })
+            }
+            placeholder="998314"
+            autoComplete="off"
+            className="max-md:text-base"
+          />
+        </Field>
+        <Field data-invalid={!!errors.discount}>
+          <FieldLabel htmlFor={id("disc")}>Discount %</FieldLabel>
+          <Input
+            id={id("disc")}
+            inputMode="decimal"
+            value={item.discount}
+            onChange={(e) => onChange({ discount: e.target.value })}
+            aria-invalid={!!errors.discount}
+            className="max-md:text-base"
+          />
+          <FieldError>{errors.discount}</FieldError>
         </Field>
       </div>
 
@@ -680,10 +711,10 @@ function LineItemRow({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
           onClick={onRemove}
           disabled={!canRemove}
           aria-label={`Remove item ${n}`}
+          className="h-11 px-3"
         >
           <Trash2Icon />
           Remove
@@ -724,20 +755,15 @@ function TotalsSummary({
   intraState: boolean | null
 }) {
   return (
-    <section
-      className="flex flex-col gap-3 md:hidden"
-      aria-label="Total and taxes"
-    >
-      <h2 className="font-heading text-base font-medium">Total &amp; taxes</h2>
-      <dl className="flex flex-col gap-2 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/5">
+    <section className="flex flex-col gap-2 md:hidden" aria-label="Total and taxes">
+      <dl className="flex flex-col gap-2 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
         <TotalsRow label="Subtotal" value={formatPaise(totals.subtotalPaise)} />
         {totals.discountPaise > 0 && (
-          <TotalsRow
-            label="Discount"
-            value={`-${formatPaise(totals.discountPaise)}`}
-          />
+          <TotalsRow label="Discount" value={`-${formatPaise(totals.discountPaise)}`} />
         )}
-        {intraState === false ? (
+        {intraState === null ? (
+          <TotalsRow label="GST" value={formatPaise(totals.taxPaise)} />
+        ) : intraState === false ? (
           <TotalsRow label="IGST" value={formatPaise(totals.igstPaise)} />
         ) : (
           <>
@@ -746,22 +772,15 @@ function TotalsSummary({
           </>
         )}
         {totals.roundOffPaise !== 0 && (
-          <TotalsRow
-            label="Round off"
-            value={formatPaise(totals.roundOffPaise)}
-          />
+          <TotalsRow label="Round off" value={formatPaise(totals.roundOffPaise)} />
         )}
-        <div className="mt-2 rounded-2xl bg-zinc-900 px-4 py-3 text-white dark:bg-white dark:text-zinc-900">
-          <TotalsRow
-            label="Total amount"
-            value={formatPaise(totals.totalPaise)}
-            strong
-          />
+        <div className="mt-1 border-t pt-3">
+          <TotalsRow label="Total" value={formatPaise(totals.totalPaise)} strong />
         </div>
       </dl>
       {intraState === null && (
-        <p className="text-xs text-muted-foreground">
-          Pick a client to see the exact GST split.
+        <p className="px-1 text-xs text-muted-foreground">
+          Pick a client to see the CGST + SGST or IGST split.
         </p>
       )}
     </section>
