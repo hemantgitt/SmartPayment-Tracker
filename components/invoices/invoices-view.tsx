@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { ClientAvatar } from "@/components/client-avatar"
 import { InvoiceStatusPill, statusLabel } from "@/components/invoice-status-badge"
 import { InvoiceActions } from "@/components/invoices/invoice-actions"
+import { InvoicesDesktop } from "@/components/invoices/invoices-desktop"
 import { InvoicesMobile } from "@/components/invoices/invoices-mobile"
 import { InvoiceViewSheet } from "@/components/invoices/invoice-view-sheet"
 import {
@@ -215,7 +216,9 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   return (
     <>
       <InvoicesMobile initialTab={initialTab} onDelete={setDeleting} />
-      <div className="contents max-md:hidden">
+      <InvoicesDesktop initialTab={initialTab} onDelete={setDeleting} />
+      {/* Tablet only (md to lg): the card list below. Desktop has its own table above. */}
+      <div className="contents max-md:hidden lg:hidden">
       {/* Title + primary action. The page title itself lives in the app bar below xl. */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">

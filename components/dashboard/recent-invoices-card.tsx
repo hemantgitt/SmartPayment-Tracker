@@ -150,7 +150,7 @@ export function RecentInvoicesCard({
   ]
 
   return (
-    <section className={cn(card, className)}>
+    <section className={cn(card, "flex flex-col", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-medium">Recent invoices</h3>
         <ToggleGroup
@@ -175,13 +175,13 @@ export function RecentInvoicesCard({
         </ToggleGroup>
       </div>
 
-      <ul className="mt-3 flex flex-col gap-0.5">
+      <ul className="mt-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden">
         {rows.length === 0 && (
           <li className="py-8 text-center text-sm text-muted-foreground">
             No invoices here.
           </li>
         )}
-        {rows.map((inv) => {
+        {rows.map((inv, idx) => {
           const name = getClientName(inv.clientId)
           const status = inv.status as Exclude<InvoiceStatus, "draft">
           const open = inv.status !== "paid"
@@ -189,7 +189,13 @@ export function RecentInvoicesCard({
           return (
             <li
               key={inv.id}
-              className="group/row flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors focus-within:bg-muted/60 hover:bg-muted/60"
+              // Short screens show fewer rows instead of scrolling the page.
+              className={cn(
+                "group/row flex shrink-0 items-center gap-3 rounded-2xl px-2 py-2 transition-colors focus-within:bg-muted/60 hover:bg-muted/60",
+                idx >= 2 && "[@media(max-height:780px)]:hidden",
+                idx >= 3 && "[@media(max-height:1000px)]:hidden",
+                idx >= 4 && "[@media(max-height:1100px)]:hidden"
+              )}
             >
               <ClientAvatar name={name} className="size-10" />
               <Link href={href} className="min-w-0 flex-1">
@@ -270,7 +276,7 @@ export function RecentInvoicesCard({
             ? "/dashboard/invoices"
             : `/dashboard/invoices?status=${tab}`
         }
-        className="mt-3 inline-flex items-center gap-1 px-2 text-sm font-medium text-primary"
+        className="mt-2 inline-flex shrink-0 items-center gap-1 px-2 text-sm font-medium text-primary"
       >
         View all <ChevronRightIcon className="size-4" />
       </Link>
