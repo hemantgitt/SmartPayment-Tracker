@@ -9,6 +9,7 @@ import { signIn, signOut } from "@/auth"
 import { db } from "@/lib/db"
 import { loginSchema, normalizeEmail, PASSWORD_MIN, validateSignup, type SignupErrors } from "@/lib/auth-validation"
 import { sendEmail } from "@/lib/email"
+import { googleClientId, googleClientSecret } from "@/lib/google-env"
 
 export type AuthResult = { ok: true } | { ok: false; error?: string; fields?: SignupErrors }
 
@@ -60,7 +61,7 @@ export async function signupAction(raw: {
 
 /** Starts Google sign-in; Auth.js redirects the browser to Google and back to the dashboard. */
 export async function googleLoginAction(): Promise<{ ok: false; error: string }> {
-  if (!process.env.AUTH_GOOGLE_ID || !process.env.AUTH_GOOGLE_SECRET)
+  if (!googleClientId || !googleClientSecret)
     return { ok: false, error: "Google sign-in isn't set up yet." }
   await signIn("google", { redirectTo: "/" }) // throws a redirect, so nothing below runs
   return { ok: false, error: "Couldn't start Google sign-in." }

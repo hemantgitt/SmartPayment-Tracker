@@ -5,6 +5,7 @@ import Google from "next-auth/providers/google"
 
 import { authConfig } from "@/auth.config"
 import { db } from "@/lib/db"
+import { googleClientId, googleClientSecret } from "@/lib/google-env"
 import { loginSchema, normalizeEmail } from "@/lib/auth-validation"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -42,7 +43,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   providers: [
-    Google, // reads AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET
+    Google({ clientId: googleClientId, clientSecret: googleClientSecret }),
     Credentials({
       credentials: { email: {}, password: {} },
       async authorize(raw) {
