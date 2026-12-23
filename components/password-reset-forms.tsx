@@ -6,28 +6,42 @@ import { useRouter } from "next/navigation"
 import { Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
-import { requestPasswordResetAction, resetPasswordAction } from "@/app/actions/auth"
+import {
+  requestPasswordResetAction,
+  resetPasswordAction,
+} from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
-function Shell({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+function Shell({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint: string
+  children: React.ReactNode
+}) {
   return (
-    <Card>
-      <CardContent>
-        <FieldGroup>
-          <div className="flex flex-col items-center gap-1 text-center">
-            <h1 className="text-2xl font-bold">{title}</h1>
-            <p className="text-sm text-balance text-muted-foreground">{hint}</p>
-          </div>
-          {children}
-          <Link href="/login" className="text-center text-sm underline-offset-4 hover:underline">
-            Back to login
-          </Link>
-        </FieldGroup>
-      </CardContent>
-    </Card>
+    <FieldGroup>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+        <p className="text-sm text-balance text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+      <Link
+        href="/login"
+        className="text-center text-sm underline-offset-4 hover:underline"
+      >
+        Back to login
+      </Link>
+    </FieldGroup>
   )
 }
 
@@ -49,20 +63,41 @@ export function ForgotPasswordForm() {
 
   if (sent)
     return (
-      <Shell title="Check your email" hint="If an account exists for that address, we've sent a link to reset your password. It works for 60 minutes.">
-        <p className="text-center text-sm text-muted-foreground">Didn&apos;t get it? Check spam, or go back and try again.</p>
+      <Shell
+        title="Check your email"
+        hint="If an account exists for that address, we've sent a link to reset your password. It works for 60 minutes."
+      >
+        <p className="text-center text-sm text-muted-foreground">
+          Didn&apos;t get it? Check spam, or go back and try again.
+        </p>
       </Shell>
     )
 
   return (
-    <Shell title="Forgot your password?" hint="Enter your email and we'll send you a reset link.">
+    <Shell
+      title="Forgot your password?"
+      hint="Enter your email and we'll send you a reset link."
+    >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Field data-invalid={!!error || undefined}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
-          <Input id="email" name="email" type="email" placeholder="you@business.com" autoComplete="email" autoFocus />
+          <Input
+            className="h-11"
+            id="email"
+            name="email"
+            type="email"
+            placeholder="you@business.com"
+            autoComplete="email"
+            autoFocus
+          />
           {error && <FieldError>{error}</FieldError>}
         </Field>
-        <Button type="submit" disabled={pending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full text-base"
+          disabled={pending}
+        >
           {pending && <Loader2Icon className="animate-spin" />}
           {pending ? "Sending…" : "Send reset link"}
         </Button>
@@ -88,7 +123,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     })
     setPending(false)
     if (!res.ok) return setError(res.error)
-    toast.success("Password updated", { description: "Log in with your new password." })
+    toast.success("Password updated", {
+      description: "Log in with your new password.",
+    })
     router.push("/login")
   }
 
@@ -97,14 +134,32 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Field>
           <FieldLabel htmlFor="password">New password</FieldLabel>
-          <Input id="password" name="password" type="password" autoComplete="new-password" autoFocus />
+          <Input
+            className="h-11"
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            autoFocus
+          />
         </Field>
         <Field data-invalid={!!error || undefined}>
           <FieldLabel htmlFor="confirm">Confirm password</FieldLabel>
-          <Input id="confirm" name="confirm" type="password" autoComplete="new-password" />
+          <Input
+            className="h-11"
+            id="confirm"
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+          />
           {error && <FieldError>{error}</FieldError>}
         </Field>
-        <Button type="submit" disabled={pending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full text-base"
+          disabled={pending}
+        >
           {pending && <Loader2Icon className="animate-spin" />}
           {pending ? "Saving…" : "Update password"}
         </Button>
