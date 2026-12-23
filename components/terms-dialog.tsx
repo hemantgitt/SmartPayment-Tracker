@@ -53,9 +53,9 @@ export function TermsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92svh] gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         {/* Header */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-violet-600 via-indigo-600 to-indigo-900 px-6 pt-6 pb-5 text-white">
+        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-violet-600 via-indigo-600 to-indigo-900 px-6 pt-5 pb-4 text-white">
           <div className="pointer-events-none absolute -top-10 -right-10 size-40 rounded-full bg-fuchsia-400/30 blur-2xl" />
           <DialogHeader className="relative gap-3">
             <div className="flex size-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
@@ -71,8 +71,8 @@ export function TermsDialog({
         </div>
 
         {/* Terms */}
-        <div className="relative">
-          <div className="max-h-[34svh] space-y-2.5 overflow-y-auto px-6 py-4">
+        <div className="relative min-h-24 flex-1 basis-0 overflow-hidden">
+          <div className="h-full space-y-2.5 overflow-y-auto px-6 py-4">
             {SECTIONS.map(([title, body]) => (
               <section key={title} className="rounded-lg border bg-muted/30 p-3">
                 <h3 className="text-sm font-semibold">{title}</h3>
@@ -84,7 +84,7 @@ export function TermsDialog({
         </div>
 
         {/* Consent */}
-        <div className="flex flex-col gap-2.5 border-t px-6 py-4">
+        <div className="flex shrink-0 flex-col gap-2 border-t px-6 py-3">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Your consent</p>
           {[
             { id: "consent-adult", checked: a, set: setA, icon: Cake, text: "I confirm that I am 18 years of age or older." },
@@ -104,7 +104,7 @@ export function TermsDialog({
           ))}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 px-6">
+        <DialogFooter className="mx-0 mb-0 shrink-0 px-6 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
           <DialogClose render={<Button variant="outline" className="h-10 w-full sm:w-auto" />}>Cancel</DialogClose>
           <Button
             className="h-10 w-full sm:w-auto sm:min-w-32"
