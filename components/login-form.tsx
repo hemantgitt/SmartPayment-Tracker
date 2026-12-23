@@ -3,13 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
 import { googleLoginAction, loginAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { GoogleIcon } from "@/components/google-icon"
 import {
   Field,
   FieldDescription,
@@ -33,6 +33,12 @@ export function LoginForm({
   const router = useRouter()
   const [showPassword, setShowPassword] = React.useState(false)
   const [pending, setPending] = React.useState(false)
+  const [redirecting, setRedirecting] = React.useState(false)
+
+  // Warm up the dashboard so it opens instantly after login.
+  React.useEffect(() => {
+    router.prefetch("/")
+  }, [router])
   const [errors, setErrors] = React.useState<{
     email?: string
     password?: string
@@ -53,22 +59,25 @@ export function LoginForm({
     if (Object.keys(next).length) return
     setPending(true)
     const res = await loginAction({ email, password })
-    setPending(false)
-    if (!res.ok) return setErrors({ form: res.error })
+    if (!res.ok) {
+      setPending(false)
+      return setErrors({ form: res.error })
+    }
+    // Stay in the loading state until the dashboard replaces this page: no flash back to "Log in".
+    setRedirecting(true)
     router.push("/")
     router.refresh()
   }
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardContent>
+      <div>
           <form onSubmit={handleSubmit} noValidate>
             <FieldGroup>
-              <div className="flex flex-col items-center gap-1 text-center">
-                <h1 className="text-2xl font-bold">Login to your account</h1>
+              <div className="flex flex-col gap-1">
+                <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
                 <p className="text-sm text-balance text-muted-foreground">
-                  Enter your email below to login to your account
+                  Log in to manage your payments and transactions
                 </p>
               </div>
               {created && (
@@ -83,6 +92,7 @@ export function LoginForm({
                 <FieldLabel htmlFor="email">Email</FieldLabel>
                 <Input
                   id="email"
+                  className="h-11"
                   name="email"
                   type="email"
                   defaultValue={defaultEmail}
@@ -110,7 +120,7 @@ export function LoginForm({
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     autoFocus={!!defaultEmail}
-                    className="pr-10"
+                    className="h-11 pr-10"
                     aria-invalid={!!errors.password}
                   />
                   <button
@@ -134,14 +144,23 @@ export function LoginForm({
                 {errors.form && (
                   <FieldError role="alert">{errors.form}</FieldError>
                 )}
-                <Button type="submit" disabled={pending}>
-                  {pending ? "Signing in…" : "Login"}
+                <Button type="submit" size="lg" className="h-11 w-full text-base" disabled={pending}>
+                  {pending ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Loader2 className="size-4 animate-spin" />
+                      {redirecting ? "Opening dashboard…" : "Signing in…"}
+                    </span>
+                  ) : (
+                    "Log in"
+                  )}
                 </Button>
               </Field>
               <FieldSeparator>Or continue with</FieldSeparator>
               <Field>
                 <Button
                   variant="outline"
+                  size="lg"
+                  className="h-11 w-full gap-2 text-base"
                   type="button"
                   disabled={pending}
                   onClick={async () => {
@@ -149,7 +168,8 @@ export function LoginForm({
                     if (res && !res.ok) toast.error(res.error)
                   }}
                 >
-                  Login with Google
+                  <GoogleIcon className="size-5" />
+                  Continue with Google
                 </Button>
                 <FieldDescription className="text-center">
                   Don&apos;t have an account?{" "}
@@ -158,8 +178,7 @@ export function LoginForm({
               </Field>
             </FieldGroup>
           </form>
-        </CardContent>
-      </Card>
+      </div>
     </div>
   )
 }

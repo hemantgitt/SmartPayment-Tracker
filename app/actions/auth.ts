@@ -33,6 +33,8 @@ export async function signupAction(raw: {
   email: string
   password: string
   confirm: string
+  terms: boolean
+  adult: boolean
 }): Promise<AuthResult> {
   const { name, email, password, errors } = validateSignup(raw)
   if (Object.keys(errors).length) return { ok: false, fields: errors }

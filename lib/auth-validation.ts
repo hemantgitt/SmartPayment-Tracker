@@ -12,7 +12,7 @@ export function loginSchema(raw: Record<string, unknown>) {
   return { ok: true as const, email, password }
 }
 
-export type SignupErrors = Partial<Record<"name" | "email" | "password" | "confirm", string>>
+export type SignupErrors = Partial<Record<"name" | "email" | "password" | "confirm" | "terms" | "adult", string>>
 
 export function validateSignup(raw: Record<string, unknown>) {
   const name = String(raw.name ?? "").trim()
@@ -20,6 +20,8 @@ export function validateSignup(raw: Record<string, unknown>) {
   const password = String(raw.password ?? "")
   const confirm = String(raw.confirm ?? "")
   const errors: SignupErrors = {}
+  if (raw.terms !== true) errors.terms = "Accept the Terms & Conditions to continue."
+  if (raw.adult !== true) errors.adult = "You must confirm that you are 18 or older."
   if (name.length < 2) errors.name = "Enter your full name."
   if (!EMAIL_RE.test(email)) errors.email = "Enter a valid email address."
   if (password.length < PASSWORD_MIN) errors.password = `Password must be at least ${PASSWORD_MIN} characters.`
