@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import { signupAction } from "@/app/actions/auth"
+import { googleLoginAction, signupAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -146,11 +146,11 @@ export function SignupForm({ ...props }: React.ComponentProps<typeof Card>) {
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={() =>
-                    toast.info("Google sign-up isn't available yet.", {
-                      description: "Use email and password for now.",
-                    })
-                  }
+                  disabled={pending}
+                  onClick={async () => {
+                    const res = await googleLoginAction()
+                    if (res && !res.ok) toast.error(res.error)
+                  }}
                 >
                   Sign up with Google
                 </Button>

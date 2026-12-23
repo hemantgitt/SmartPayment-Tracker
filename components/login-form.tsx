@@ -7,7 +7,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
-import { loginAction } from "@/app/actions/auth"
+import { googleLoginAction, loginAction } from "@/app/actions/auth"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -143,9 +143,11 @@ export function LoginForm({
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={() =>
-                    toast.info("Google sign-in isn't available yet.")
-                  }
+                  disabled={pending}
+                  onClick={async () => {
+                    const res = await googleLoginAction()
+                    if (res && !res.ok) toast.error(res.error)
+                  }}
                 >
                   Login with Google
                 </Button>

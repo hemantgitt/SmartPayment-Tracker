@@ -58,6 +58,14 @@ export async function signupAction(raw: {
   }
 }
 
+/** Starts Google sign-in; Auth.js redirects the browser to Google and back to the dashboard. */
+export async function googleLoginAction(): Promise<{ ok: false; error: string }> {
+  if (!process.env.AUTH_GOOGLE_ID || !process.env.AUTH_GOOGLE_SECRET)
+    return { ok: false, error: "Google sign-in isn't set up yet." }
+  await signIn("google", { redirectTo: "/" }) // throws a redirect, so nothing below runs
+  return { ok: false, error: "Couldn't start Google sign-in." }
+}
+
 export async function logoutAction() {
   await signOut({ redirect: false })
 }
