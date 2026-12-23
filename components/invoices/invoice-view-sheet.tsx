@@ -15,7 +15,8 @@ import {
   ResponsiveSheetTitle,
 } from "@/components/responsive-sheet"
 import { formatDate, formatINR } from "@/lib/format"
-import { clients, type Invoice } from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
+import type { Invoice } from "@/lib/mock-data"
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -35,7 +36,8 @@ export function InvoiceViewSheet({
   onClose: () => void
   onMarkPaid: (i: Invoice) => void
 }) {
-  const client = invoice && clients.find((c) => c.id === invoice.clientId)
+  const { getClient } = useData()
+  const client = invoice && getClient(invoice.clientId)
 
   return (
     <ResponsiveSheet open={!!invoice} onOpenChange={(o) => !o && onClose()}>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { PlusIcon, SearchIcon, SearchXIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -45,13 +46,11 @@ import { ClientFormSheet } from "@/components/clients/client-form-sheet"
 import { formatPhone, type ClientFormValues } from "@/lib/client-validation"
 import { formatINR } from "@/lib/format"
 import {
-  addClient,
-  clients as storedClients,
-  deleteClient,
-  getClientPending,
-  updateClient,
-  type Client,
-} from "@/lib/mock-data"
+  createClientAction,
+  deleteClientAction,
+  updateClientAction,
+} from "@/app/actions/clients"
+import type { Client } from "@/lib/mock-data"
 
 function Pending({ amount }: { amount: number }) {
   return amount > 0 ? (
@@ -63,8 +62,17 @@ function Pending({ amount }: { amount: number }) {
   )
 }
 
-export function ClientsView() {
-  const [list, setList] = React.useState<Client[]>(() => [...storedClients])
+export function ClientsView({
+  clients: list,
+  pending,
+}: {
+  clients: Client[]
+  /** clientId -> unpaid rupees */
+  pending: Record<string, number>
+}) {
+  const router = useRouter()
+  const [saving, startSaving] = React.useTransition()
+  const getClientPending = (id: string) => pending[id] ?? 0
   const [query, setQuery] = React.useState("")
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<Client | null>(null)
@@ -89,28 +97,38 @@ export function ClientsView() {
   }
 
   function handleSubmit(values: ClientFormValues) {
-    if (editing) {
-      updateClient(editing.id, values)
-      setList((prev) =>
-        prev.map((c) => (c.id === editing.id ? { ...c, ...values } : c))
-      )
-      toast.success(`${values.name} updated`)
-    } else {
-      const created = addClient(values)
-      setList((prev) => [created, ...prev])
-      toast.success(`${values.name} added`, {
-        description: "You can now invoice this client.",
-      })
-    }
-    setSheetOpen(false)
+    startSaving(async () => {
+      const res = editing
+        ? await updateClientAction(editing.id, values)
+        : await createClientAction(values)
+      if (!res.ok) {
+        toast.error(res.error)
+        return
+      }
+      if (editing) toast.success(`${values.name} updated`)
+      else
+        toast.success(`${values.name} added`, {
+          description: "You can now invoice this client.",
+        })
+      setSheetOpen(false)
+      router.refresh()
+    })
   }
 
   function confirmDelete() {
     if (!deleting) return
-    deleteClient(deleting.id)
-    setList((prev) => prev.filter((c) => c.id !== deleting.id))
-    toast.success(`${deleting.name} deleted`)
-    setDeleting(null)
+    const target = deleting
+    startSaving(async () => {
+      const res = await deleteClientAction(target.id)
+      if (!res.ok) {
+        toast.error(res.error)
+        setDeleting(null)
+        return
+      }
+      toast.success(`${target.name} deleted`)
+      setDeleting(null)
+      router.refresh()
+    })
   }
 
   const deletingPending = deleting ? getClientPending(deleting.id) : 0
@@ -285,6 +303,7 @@ export function ClientsView() {
         onOpenChange={setSheetOpen}
         client={editing}
         onSubmit={handleSubmit}
+        saving={saving}
       />
 
       <AlertDialog
@@ -302,7 +321,7 @@ export function ClientsView() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
+            <AlertDialogAction variant="destructive" onClick={confirmDelete} disabled={saving}>
               Delete client
             </AlertDialogAction>
           </AlertDialogFooter>

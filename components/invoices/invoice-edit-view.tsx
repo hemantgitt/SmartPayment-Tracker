@@ -1,10 +1,11 @@
 "use client"
 
+import { useData } from "@/components/data-provider"
 import { InvoiceForm } from "@/components/invoices/invoice-form"
 import { InvoiceNotFound } from "@/components/invoices/invoice-not-found"
-import { getInvoice } from "@/lib/mock-data"
 
 export function InvoiceEditView({ id }: { id: string }) {
+  const { getInvoice } = useData()
   const invoice = getInvoice(id)
 
   if (!invoice)

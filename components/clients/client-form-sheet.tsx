@@ -40,9 +40,10 @@ type Props = {
   /** null = add a new client */
   client: Client | null
   onSubmit: (values: ClientFormValues) => void
+  saving?: boolean
 }
 
-export function ClientFormSheet({ open, onOpenChange, client, onSubmit }: Props) {
+export function ClientFormSheet({ open, onOpenChange, client, onSubmit, saving }: Props) {
   return (
     <ResponsiveSheet open={open} onOpenChange={onOpenChange}>
         {/* Remounted per client so the form always starts from the right values. */}
@@ -50,6 +51,7 @@ export function ClientFormSheet({ open, onOpenChange, client, onSubmit }: Props)
           key={client?.id ?? "new"}
           client={client}
           onSubmit={onSubmit}
+          saving={saving}
           onCancel={() => onOpenChange(false)}
         />
     </ResponsiveSheet>
@@ -60,9 +62,11 @@ function ClientForm({
   client,
   onSubmit,
   onCancel,
+  saving,
 }: {
   client: Client | null
   onSubmit: (values: ClientFormValues) => void
+  saving?: boolean
   onCancel: () => void
 }) {
   const [values, setValues] = React.useState<ClientFormValues>(
@@ -203,7 +207,9 @@ function ClientForm({
       </div>
 
       <ResponsiveSheetFooter>
-        <Button type="submit">{client ? "Save changes" : "Add client"}</Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : client ? "Save changes" : "Add client"}
+        </Button>
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>

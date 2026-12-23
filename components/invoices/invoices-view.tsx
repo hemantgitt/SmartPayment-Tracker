@@ -60,16 +60,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatDate, formatINR } from "@/lib/format"
-import {
-  clients,
-  deleteInvoice,
-  getClientName,
-  invoices as initialInvoices,
-  MOCK_TODAY,
-  updateInvoice,
-  type Invoice,
-  type InvoiceStatus,
-} from "@/lib/mock-data"
+import { deleteInvoiceAction } from "@/app/actions/invoices"
+import { useData } from "@/components/data-provider"
+import { useMarkPaid } from "@/components/invoices/use-mark-paid"
+import type { Invoice, InvoiceStatus } from "@/lib/mock-data"
 
 const PAGE_SIZE = 10
 
@@ -119,17 +113,13 @@ function DueCell({ inv }: { inv: Invoice }) {
 
 export type { Tab as InvoiceTab }
 export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
+  const { invoices: list, clients, getClientName } = useData()
+  const markPaidWithUndo = useMarkPaid()
+  const [, startTransition] = React.useTransition()
   const clientItems = [
     { value: "all", label: "All clients" },
     ...clients.map((c) => ({ value: c.id, label: c.name })),
   ]
-  // Newest first.
-  const [list, setList] = React.useState<Invoice[]>(() =>
-    [...initialInvoices].sort(
-      (a, b) =>
-        b.issueDate.localeCompare(a.issueDate) || b.id.localeCompare(a.id)
-    )
-  )
   const [tab, setTab] = React.useState<Tab>(initialTab)
   const [clientId, setClientId] = React.useState("all")
   const [range, setRange] = React.useState<DateRange | undefined>()
@@ -176,22 +166,18 @@ export function InvoicesView({ initialTab = "all" }: { initialTab?: Tab }) {
   }
 
   function markPaid(inv: Invoice) {
-    updateInvoice(inv.id, { status: "paid", paidDate: MOCK_TODAY })
-    setList((prev) =>
-      prev.map((i) => (i.id === inv.id ? { ...i, status: "paid", paidDate: MOCK_TODAY } : i))
-    )
-    setViewing(null)
-    toast.success(`${inv.id} marked as paid`, {
-      description: formatINR(inv.amount),
-    })
+    markPaidWithUndo(inv, () => setViewing(null))
   }
 
   function confirmDelete() {
     if (!deleting) return
-    deleteInvoice(deleting.id)
-    setList((prev) => prev.filter((i) => i.id !== deleting.id))
-    toast.success(`${deleting.id} deleted`)
+    const target = deleting
     setDeleting(null)
+    startTransition(async () => {
+      const res = await deleteInvoiceAction(target.id)
+      if (res.ok) toast.success(`${target.id} deleted`)
+      else toast.error(res.error)
+    })
   }
 
   const actions = (inv: Invoice) => (

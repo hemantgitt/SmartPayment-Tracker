@@ -10,11 +10,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { formatINR } from "@/lib/format"
-import { getClientName, getOverdueInvoices } from "@/lib/mock-data"
+import { useData } from "@/components/data-provider"
 import { cn } from "@/lib/utils"
 
 /** Bell with a red dot (only when something is overdue) and a list of overdue invoices. */
 export function NotificationsBell({ className }: { className?: string }) {
+  const { getClientName, getOverdueInvoices } = useData()
   const overdue = getOverdueInvoices()
   return (
     <Popover>
