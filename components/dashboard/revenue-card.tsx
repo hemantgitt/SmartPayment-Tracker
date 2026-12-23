@@ -156,7 +156,7 @@ export function RevenueCard({ className }: { className?: string }) {
       </div>
       <ChartContainer
         config={chartConfig}
-        className="mt-4 aspect-auto h-60 min-h-60 w-full flex-1"
+        className="mt-3 aspect-auto h-60 min-h-40 w-full flex-1 xl:h-auto"
       >
         <BarChart data={data} margin={{ left: 0, right: 4, top: 24 }}>
           <CartesianGrid vertical={false} strokeDasharray="4 4" />

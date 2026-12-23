@@ -112,7 +112,7 @@ const NAV: { value: SettingsTab; label: string; hint: string; icon: typeof Build
 export function SettingsForm() {
   const router = useRouter()
   const pathname = usePathname()
-  const { business, settings } = useData()
+  const { business, settings, getNextInvoiceNumber } = useData()
   const [saved, setSaved] = React.useState<SettingsFormValues>(() => currentValues(business, settings))
   const [values, setValues] = React.useState<SettingsFormValues>(saved)
   const [tab, setTab] = React.useState<SettingsTab>("business")
@@ -122,6 +122,9 @@ export function SettingsForm() {
   const [logoError, setLogoError] = React.useState<string>()
   const [previewOpen, setPreviewOpen] = React.useState(false)
   const [leaveTo, setLeaveTo] = React.useState<string | null>(null)
+
+  // Same source as New Invoice, using the prefix as currently typed.
+  const nextNumber = getNextInvoiceNumber(undefined, (values.prefix.trim() || "INV").toUpperCase())
 
   const dirty = JSON.stringify(values) !== JSON.stringify(saved)
 
@@ -221,7 +224,7 @@ export function SettingsForm() {
         const f = FIELD_BY_ID[(e.target as HTMLElement).id]
         if (f) setTouched((t) => (t.has(f) ? t : new Set(t).add(f)))
       }}
-      className="grid items-start gap-5 max-md:pb-28 max-md:[&_[data-slot=select-trigger]]:h-11 max-md:[&_input:not([type=file])]:h-11 max-md:[&_input]:text-base max-md:[&_textarea]:text-base lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_22rem]"
+      className="grid items-start gap-5 max-md:pb-28 lg:h-full lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] max-md:[&_[data-slot=select-trigger]]:h-11 max-md:[&_input:not([type=file])]:h-11 max-md:[&_input]:text-base max-md:[&_textarea]:text-base lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_22rem]"
     >
       {/* Desktop: vertical nav with icons */}
       <nav aria-label="Settings sections" className="hidden flex-col gap-1 lg:flex lg:sticky lg:top-20">
@@ -248,7 +251,7 @@ export function SettingsForm() {
         ))}
       </nav>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="min-w-0">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1 lg:pb-24">
         {/* Phones and tablets: scrollable tabs + Preview button */}
         <div className="flex flex-col gap-2 max-lg:mb-4 lg:hidden">
           <TabsList className="grid h-11 w-full grid-cols-3 rounded-full">
@@ -396,7 +399,7 @@ export function SettingsForm() {
                   <Input
                     id="s-ifsc"
                     value={values.ifsc}
-                    onChange={(e) => set("ifsc", e.target.value.toUpperCase())}
+                    onChange={(e) => set("ifsc", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 11))}
                     aria-invalid={!!err("ifsc")}
                     maxLength={11}
                     autoCapitalize="characters"
@@ -413,7 +416,7 @@ export function SettingsForm() {
                 <Input
                   id="s-upi"
                   value={values.upiId}
-                  onChange={(e) => set("upiId", e.target.value)}
+                  onChange={(e) => set("upiId", e.target.value.replace(/\s/g, ""))}
                   aria-invalid={!!err("upiId")}
                   placeholder="name@okhdfcbank"
                   inputMode="email"
@@ -455,7 +458,7 @@ export function SettingsForm() {
                     <FieldError>{err("prefix")}</FieldError>
                   ) : (
                     <FieldDescription>
-                      Next: {(values.prefix.trim() || "INV").toUpperCase()}-{new Date().getFullYear()}-0001
+                      Next: {nextNumber}
                     </FieldDescription>
                   )}
                 </Field>
@@ -533,9 +536,9 @@ export function SettingsForm() {
       </Tabs>
 
       {/* Wide desktop: live preview beside the form */}
-      <aside className="hidden xl:sticky xl:top-20 xl:block">
+      <aside className="hidden self-start xl:sticky xl:top-20 xl:block">
         <p className="mb-2 text-sm font-medium">Live preview</p>
-        <InvoiceHeaderPreview values={values} />
+        <InvoiceHeaderPreview values={values} number={nextNumber} />
       </aside>
 
       <ResponsiveSheet open={previewOpen} onOpenChange={setPreviewOpen}>
@@ -544,7 +547,7 @@ export function SettingsForm() {
           <ResponsiveSheetDescription>How your details appear on invoices.</ResponsiveSheetDescription>
         </ResponsiveSheetHeader>
         <div className="px-4 pb-6">
-          <InvoiceHeaderPreview values={values} />
+          <InvoiceHeaderPreview values={values} number={nextNumber} />
         </div>
       </ResponsiveSheet>
 
@@ -678,7 +681,7 @@ function GstinField({
 }
 
 /** The top of an invoice, drawn from the form values as you type. Always light paper. */
-function InvoiceHeaderPreview({ values }: { values: SettingsFormValues }) {
+function InvoiceHeaderPreview({ values, number }: { values: SettingsFormValues; number: string }) {
   return (
     <div className="invoice-paper overflow-hidden rounded-2xl bg-card text-sm text-foreground shadow-sm ring-1 ring-black/5">
       <div className="h-1.5 bg-primary" />
@@ -695,7 +698,7 @@ function InvoiceHeaderPreview({ values }: { values: SettingsFormValues }) {
           <div className="shrink-0 text-right">
             <p className="text-sm font-bold tracking-[0.12em] text-primary uppercase">Tax invoice</p>
             <p className="text-xs tabular-nums">
-              {(values.prefix.trim() || "INV").toUpperCase()}-{new Date().getFullYear()}-0001
+              {number}
             </p>
           </div>
         </div>

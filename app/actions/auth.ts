@@ -32,7 +32,6 @@ export async function signupAction(raw: {
   name: string
   email: string
   password: string
-  confirm: string
   terms: boolean
   adult: boolean
 }): Promise<AuthResult> {

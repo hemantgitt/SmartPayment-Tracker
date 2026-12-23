@@ -41,13 +41,15 @@ export function TermsDialog({
   const [t, setT] = React.useState(terms)
   const [a, setA] = React.useState(adult)
 
-  // Start from the saved answers each time the dialog opens.
-  React.useEffect(() => {
+  // Start from the saved answers each time the dialog opens (state reset while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
     if (open) {
       setT(terms)
       setA(adult)
     }
-  }, [open, terms, adult])
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

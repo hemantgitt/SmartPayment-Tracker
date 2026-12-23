@@ -57,8 +57,8 @@ export function makeHelpers(
   const daysFromToday = (iso: string) => dayDiff(today, iso)
 
   /** Next free number in the <prefix>-<year>-<4 digits> sequence (the server re-checks when saving). */
-  function getNextInvoiceNumber(year = Number(today.slice(0, 4))) {
-    const prefix = `${settings.prefix}-${year}-`
+  function getNextInvoiceNumber(year = Number(today.slice(0, 4)), prefixOverride?: string) {
+    const prefix = `${prefixOverride || settings.prefix}-${year}-`
     const last = invoices
       .filter((i) => i.id.startsWith(prefix))
       .reduce((max, i) => Math.max(max, Number(i.id.slice(prefix.length)) || 0), 0)

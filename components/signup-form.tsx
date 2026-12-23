@@ -41,7 +41,12 @@ function PasswordInput(props: React.ComponentProps<typeof Input>) {
   )
 }
 
-export function SignupForm({ ...props }: React.ComponentProps<"div">) {
+export function SignupForm({
+  features,
+  ...props
+}: React.ComponentProps<"div"> & {
+  features: { google: boolean; passwordReset: boolean }
+}) {
   const router = useRouter()
   const [pending, setPending] = React.useState(false)
   const [fields, setFields] = React.useState<SignupErrors>({})
@@ -58,7 +63,6 @@ export function SignupForm({ ...props }: React.ComponentProps<"div">) {
       name: String(data.get("name")),
       email: String(data.get("email")),
       password: String(data.get("password")),
-      confirm: String(data.get("confirm-password")),
       terms: consent.terms,
       adult: consent.adult,
     }
@@ -74,16 +78,22 @@ export function SignupForm({ ...props }: React.ComponentProps<"div">) {
       setFormError(res.error)
       return
     }
-    toast.success("Account created", { description: "Log in with your new email and password." })
-    router.push(`/login?created=1&email=${encodeURIComponent(input.email.trim())}`)
+    toast.success("Account created", {
+      description: "Log in with your new email and password.",
+    })
+    router.push(
+      `/login?created=1&email=${encodeURIComponent(input.email.trim())}`
+    )
   }
 
   return (
     <div {...props}>
-      <div className="mb-6 flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight">Create your account</h1>
+      <div className="mb-4 flex flex-col gap-1">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Create your account
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Start accepting payments in minutes
+          Create GST invoices in minutes
         </p>
       </div>
       <div>
@@ -93,13 +103,13 @@ export function SignupForm({ ...props }: React.ComponentProps<"div">) {
           onChange={(e) => {
             const d = new FormData(e.currentTarget)
             setFilled(
-              ["name", "email", "password", "confirm-password"].every(
+              ["name", "email", "password"].every(
                 (k) => String(d.get(k) ?? "").trim() !== ""
               )
             )
           }}
         >
-          <FieldGroup>
+          <FieldGroup className="gap-4">
             <Field data-invalid={!!fields.name}>
               <FieldLabel htmlFor="name">Full Name</FieldLabel>
               <Input
@@ -130,15 +140,14 @@ export function SignupForm({ ...props }: React.ComponentProps<"div">) {
                 <FieldError>{fields.email}</FieldError>
               ) : (
                 <FieldDescription>
-                  We&apos;ll use this to contact you. We will not share your
-                  email with anyone else.
+                  You&apos;ll log in with this email.
                 </FieldDescription>
               )}
             </Field>
             <Field data-invalid={!!fields.password}>
               <FieldLabel htmlFor="password">Password</FieldLabel>
               <PasswordInput
-                                id="password"
+                id="password"
                 name="password"
                 autoComplete="new-password"
                 aria-invalid={!!fields.password}
@@ -147,59 +156,47 @@ export function SignupForm({ ...props }: React.ComponentProps<"div">) {
               {fields.password ? (
                 <FieldError>{fields.password}</FieldError>
               ) : (
-                <FieldDescription>
-                  Must be at least 8 characters long.
-                </FieldDescription>
-              )}
-            </Field>
-            <Field data-invalid={!!fields.confirm}>
-              <FieldLabel htmlFor="confirm-password">
-                Confirm Password
-              </FieldLabel>
-              <PasswordInput
-                                id="confirm-password"
-                name="confirm-password"
-                autoComplete="new-password"
-                aria-invalid={!!fields.confirm}
-                required
-              />
-              {fields.confirm ? (
-                <FieldError>{fields.confirm}</FieldError>
-              ) : (
-                <FieldDescription>
-                  Please confirm your password.
-                </FieldDescription>
+                <FieldDescription>At least 8 characters.</FieldDescription>
               )}
             </Field>
             <FieldGroup>
               <Field>
                 {formError && <FieldError role="alert">{formError}</FieldError>}
-                <Button type="submit" size="lg" className="h-11 w-full text-base" disabled={pending || !filled || !consented}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="h-11 w-full text-base"
+                  disabled={pending || !filled || !consented}
+                >
                   {pending ? "Creating account…" : "Create Account"}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="h-11 w-full gap-2 text-base"
-                  type="button"
-                  disabled={pending}
-                  onClick={async () => {
-                    if (!consented) {
-                      setTermsOpen(true)
-                      return
-                    }
-                    const res = await googleLoginAction()
-                    if (res && !res.ok) toast.error(res.error)
-                  }}
-                >
-                  <GoogleIcon className="size-5" />
-                  Continue with Google
-                </Button>
+                {features.google && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-11 w-full gap-2 text-base"
+                    type="button"
+                    disabled={pending}
+                    onClick={async () => {
+                      if (!consented) {
+                        setTermsOpen(true)
+                        return
+                      }
+                      const res = await googleLoginAction()
+                      if (res && !res.ok) toast.error(res.error)
+                    }}
+                  >
+                    <GoogleIcon className="size-5" />
+                    Continue with Google
+                  </Button>
+                )}
                 <FieldDescription className="text-center">
                   Already have an account? <Link href="/login">Sign in</Link>
                 </FieldDescription>
                 <p className="text-center text-xs text-muted-foreground">
-                  {consented ? "✓ " : "By creating an account you agree to our "}
+                  {consented
+                    ? "✓ "
+                    : "By creating an account you agree to our "}
                   <button
                     type="button"
                     onClick={() => setTermsOpen(true)}

@@ -14,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -32,17 +31,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { ClientAvatar } from "@/components/client-avatar"
+import { ClientsDesktop } from "@/components/clients/clients-desktop"
 import { ClientCardMenu } from "@/components/clients/client-card-menu"
-import { ClientActions } from "@/components/clients/client-actions"
 import { ClientFormSheet } from "@/components/clients/client-form-sheet"
 import { formatPhone, type ClientFormValues } from "@/lib/client-validation"
 import { formatINR } from "@/lib/format"
@@ -54,16 +45,6 @@ import {
 import { useData } from "@/components/data-provider"
 import type { Client } from "@/lib/types"
 import { titleCase } from "@/lib/utils"
-
-function Pending({ amount }: { amount: number }) {
-  return amount > 0 ? (
-    <Badge variant="secondary" className="tabular-nums">
-      {formatINR(amount)}
-    </Badge>
-  ) : (
-    <span className="text-muted-foreground tabular-nums">{formatINR(0)}</span>
-  )
-}
 
 /** A row that is still being saved shows as a pulsing placeholder until the server answers. */
 type Row = Client & { saving?: boolean }
@@ -178,7 +159,14 @@ export function ClientsView() {
 
   return (
     <>
-      <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0">
+      <ClientsDesktop
+        list={list}
+        pendingOf={getClientPending}
+        onAdd={openAdd}
+        onEdit={openEdit}
+        onDelete={setDeleting}
+      />
+      <Card className="max-md:rounded-none max-md:bg-transparent max-md:py-0 max-md:ring-0 lg:hidden">
         <CardHeader className="gap-4 max-md:px-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
             <CardTitle className="max-md:hidden">Clients</CardTitle>
@@ -253,61 +241,8 @@ export function ClientsView() {
             </Empty>
           ) : (
             <>
-              {/* Desktop / tablet: table */}
-              <div className="hidden xl:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>GSTIN</TableHead>
-                      <TableHead>State</TableHead>
-                      <TableHead className="text-right">Pending</TableHead>
-                      <TableHead className="w-10">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filtered.map((c) => (
-                      <TableRow
-                        key={c.id}
-                        className={c.saving ? "pointer-events-none animate-pulse opacity-60" : undefined}
-                      >
-                        <TableCell className="font-medium">{c.name}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {c.email}
-                        </TableCell>
-                        <TableCell className="tabular-nums">
-                          {formatPhone(c.phone)}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {c.gstin || (
-                            <span className="font-sans text-muted-foreground">
-                              Unregistered
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>{c.state}</TableCell>
-                        <TableCell className="text-right">
-                          <Pending amount={getClientPending(c.id)} />
-                        </TableCell>
-                        <TableCell>
-                          <ClientActions
-                            client={c}
-                            onEdit={openEdit}
-                            onDelete={setDeleting}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
               {/* Phones and tablets: compact rows. Tap a row to edit the client. */}
-              <div className="flex flex-col gap-4 xl:hidden">
+              <div className="flex flex-col gap-4 lg:hidden">
                 {pendingClients.length > 0 ? (
                   <button
                     type="button"

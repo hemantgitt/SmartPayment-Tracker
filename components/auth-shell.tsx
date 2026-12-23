@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Lock, ShieldCheck, Zap } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 
 import { Logo } from "@/components/logo"
 
@@ -18,18 +18,18 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <div className="space-y-3">
             <h2 className="text-4xl leading-tight font-bold tracking-tight text-balance">
               Get paid faster.
-              <br />
-              Manage money smarter.
             </h2>
             <p className="max-w-md text-white/70">
-              Accept payments, track every transaction and grow your business
-              from one secure dashboard.
+              Create GST invoices and track who has paid.
             </p>
           </div>
 
           {/* Mock card */}
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-white/10 p-5 shadow-2xl backdrop-blur-md">
-            <p className="text-xs text-white/60">Today&apos;s collection</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-white/60">Today&apos;s collection</p>
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-white/80 uppercase">Sample data</span>
+            </div>
             <p className="mt-1 text-3xl font-semibold tabular-nums">₹1,24,580</p>
             <div className="mt-4 flex items-end gap-1.5">
               {[35, 55, 40, 70, 50, 85, 65, 95].map((h, i) => (
@@ -44,18 +44,25 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <ul className="grid gap-3 text-sm text-white/80">
-            <li className="flex items-center gap-2"><ShieldCheck className="size-4 text-emerald-300" />Bank-grade security</li>
-            <li className="flex items-center gap-2"><Zap className="size-4 text-amber-300" />Instant UPI &amp; QR payments</li>
-            <li className="flex items-center gap-2"><Lock className="size-4 text-sky-300" />Your data stays encrypted</li>
+            {[
+              "GST invoices with CGST/SGST/IGST",
+              "Paid, pending and overdue tracking",
+              "Client records in one place",
+            ].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <CheckCircle2 className="size-4 text-emerald-300" />
+                {t}
+              </li>
+            ))}
           </ul>
         </div>
 
-        <p className="relative text-xs text-white/50">© SmartPayment. All rights reserved.</p>
+        <p className="relative text-xs text-white/50">© 2026 Paylane</p>
       </aside>
 
       {/* Form side */}
-      <main className="flex flex-col items-center justify-center p-6 md:p-10">
-        <Link href="/" className="mb-8 lg:hidden">
+      <main className="flex flex-col items-center justify-center p-6 md:p-8">
+        <Link href="/" className="mb-6 lg:hidden">
           <Logo textClassName="text-xl" markClassName="size-8" />
         </Link>
         <div className="w-full max-w-sm">{children}</div>

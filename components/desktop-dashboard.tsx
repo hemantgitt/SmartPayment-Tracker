@@ -5,7 +5,6 @@ import Link from "next/link"
 import { toast } from "sonner"
 import {
   AlertTriangleIcon,
-  ArrowUpRightIcon,
   CheckIcon,
   EyeIcon,
   EyeOffIcon,
@@ -31,7 +30,7 @@ import { useData } from "@/components/data-provider"
 import { useMarkPaid } from "@/components/invoices/use-mark-paid"
 import type { Invoice } from "@/lib/types"
 import { useUser } from "@/components/user-provider"
-import { cn } from "@/lib/utils"
+import { cn, titleCase } from "@/lib/utils"
 import {
   card,
   Delta,
@@ -57,6 +56,7 @@ const RevenueCard = dynamic(
   }
 )
 import { RecentInvoicesCard } from "@/components/dashboard/recent-invoices-card"
+import { ClientAvatar } from "@/components/client-avatar"
 
 /* ---------- Numbers come from the signed-in user's invoices in the database ---------- */
 const inr = formatINR
@@ -120,15 +120,15 @@ function Stat({
   down?: boolean
 }) {
   return (
-    <section className={cn(card, "flex flex-col")}>
+    <section className={cn(card, "flex flex-col p-4")}>
       <div className="flex items-center gap-3 text-base font-medium">
         <IconBubble icon={icon} />
         {label}
       </div>
-      <p className="mt-4 text-3xl font-medium tracking-tight tabular-nums">
+      <p className="mt-2 text-2xl font-medium tracking-tight tabular-nums">
         {value}
       </p>
-      <div className="mt-4">
+      <div className="mt-2">
         <Delta value={delta} label={deltaLabel} down={down} />
       </div>
     </section>
@@ -187,7 +187,7 @@ function AgeingBar({ buckets }: { buckets: AgeBucket[] }) {
   )
 }
 
-/* ---------- Needs attention ---------- */
+/* ---------- Needs attention: one slim strip, so the page never has to scroll ---------- */
 function NeedsAttention({
   items,
   onMarkPaid,
@@ -197,60 +197,43 @@ function NeedsAttention({
 }) {
   const { getClient, getClientName } = useData()
   if (items.length === 0) return null
+  const inv = items[0]
+  const late = inv.status === "overdue"
+  const more = items.length - 1
   return (
     <section
       id="needs-attention"
       aria-label="Needs attention"
-      className={cn(card, "scroll-mt-24")}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card px-4 py-2.5"
     >
-      <div className="flex items-center gap-3 text-base font-medium">
-        <IconBubble icon={AlertTriangleIcon} />
+      <span className="flex items-center gap-2 text-sm font-medium">
+        <AlertTriangleIcon className={cn("size-4", late ? "text-destructive" : "text-warning")} />
         Needs attention
-        <span className="text-sm font-normal text-muted-foreground">
-          {items.length} {items.length === 1 ? "invoice" : "invoices"}
+      </span>
+      <Link href={`/dashboard/invoices/${inv.id}`} className="min-w-0 flex-1 text-sm">
+        <span className="font-medium">{titleCase(getClientName(inv.clientId))}</span>{" "}
+        <span className="text-muted-foreground tabular-nums">
+          {inv.id} ·{" "}
+          <span className={late ? "text-destructive" : undefined}>{dueText(inv)}</span>
         </span>
+      </Link>
+      <span className="text-sm font-semibold tabular-nums">{formatINR(inv.amount)}</span>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => remindOnWhatsApp(inv, getClient(inv.clientId))}>
+          <SendIcon /> Remind
+        </Button>
+        <Button size="sm" onClick={() => onMarkPaid(inv)}>
+          <CheckIcon /> Mark paid
+        </Button>
+        {more > 0 && (
+          <Link
+            href="/dashboard/invoices?status=unpaid"
+            className="text-sm font-medium text-primary"
+          >
+            +{more} more
+          </Link>
+        )}
       </div>
-      <ul className="mt-3 divide-y">
-        {items.map((inv) => {
-          const late = inv.status === "overdue"
-          return (
-            <li
-              key={inv.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
-            >
-              <Link
-                href={`/dashboard/invoices/${inv.id}`}
-                className="min-w-0 flex-1"
-              >
-                <span className="block truncate font-medium">
-                  {getClientName(inv.clientId)}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {inv.id} ·{" "}
-                  <span className={late ? "text-destructive" : undefined}>
-                    {dueText(inv)}
-                  </span>
-                </span>
-              </Link>
-              <span className="font-semibold tabular-nums">
-                {formatINR(inv.amount)}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => remindOnWhatsApp(inv, getClient(inv.clientId))}
-                >
-                  <SendIcon /> Remind on WhatsApp
-                </Button>
-                <Button size="sm" onClick={() => onMarkPaid(inv)}>
-                  <CheckIcon /> Mark paid
-                </Button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }
@@ -312,12 +295,12 @@ export function DesktopDashboard() {
   const collectedChange = change(last.collected, prev.collected)
 
   return (
-    <div className={cn(pageContainer, "flex flex-col gap-5 py-6 pb-10 max-md:hidden")}>
+    <div className={cn(pageContainer, "flex flex-col gap-4 py-4 pb-5 max-md:hidden xl:h-[calc(100svh-5rem)] xl:min-h-0")}>
       {/* Title row */}
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">
-            Hello, {user.name.split(" ")[0]}
+            Hello, {titleCase(user.name.split(" ")[0])}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {new Date(today + "T00:00:00").toLocaleDateString("en-IN", {
@@ -344,9 +327,9 @@ export function DesktopDashboard() {
       <NeedsAttention items={attention} onMarkPaid={markPaid} />
 
       {/* Main grid */}
-      <div className="grid gap-4 @4xl/main:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+      <div className="grid gap-4 xl:min-h-0 xl:flex-1 @4xl/main:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         {/* LEFT: Total Balance + Earning Overview */}
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 xl:min-h-0">
           <section className={cn(card, "relative")}>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 text-base font-medium">
@@ -355,7 +338,7 @@ export function DesktopDashboard() {
               </div>
               {/* <Pill>₹ INR</Pill> */}
             </div>
-            <div className="mt-5 flex items-center gap-4">
+            <div className="mt-3 flex items-center gap-4">
               <p className="text-4xl font-medium tracking-tight tabular-nums">
                 {hidden ? "₹ ••••••" : inr(outstanding)}
               </p>
@@ -373,7 +356,7 @@ export function DesktopDashboard() {
               </button>
             </div>
             <AgeingBar buckets={ageing} />
-            <div className="mt-5 grid grid-cols-3 gap-3">
+            <div className="mt-4 grid grid-cols-3 gap-3">
               <Link
                 href="/dashboard/invoices/new"
                 className="flex h-12 items-center justify-center gap-3 rounded-full bg-zinc-900 text-base text-white dark:bg-white dark:text-zinc-900"
@@ -396,11 +379,11 @@ export function DesktopDashboard() {
             </div>
           </section>
 
-          <RevenueCard />
+          <RevenueCard className="xl:min-h-0" />
         </div>
 
         {/* RIGHT: stats, net profit, report, goals */}
-        <div className="grid grid-cols-2 [grid-template-rows:auto_auto_1fr] gap-4">
+        <div className="grid grid-cols-2 [grid-template-rows:auto_auto_minmax(0,1fr)] gap-4 xl:min-h-0">
           <Stat
             icon={HandCoinsIcon}
             label="Paid"
@@ -418,106 +401,89 @@ export function DesktopDashboard() {
             down
           />
 
-          <section className={card}>
+          <section className={cn(card, "flex flex-col p-4")}>
             <div className="flex items-center gap-3 text-base font-medium">
               <IconBubble icon={TrendingUpIcon} />
               Pending
             </div>
-            <p className="mt-4 text-3xl font-medium tracking-tight tabular-nums">
+            <p className="mt-2 text-2xl font-medium tracking-tight tabular-nums">
               {inr(s.pending.amount)}
             </p>
-            <div className="mt-4">
-              <Delta
-                value={`${s.pending.count} ${s.pending.count === 1 ? "invoice" : "invoices"}`}
-                label="awaiting payment"
-              />
-            </div>
-            <div className="mt-6 border-t pt-4 text-sm">
+            <p className="mt-1 text-sm text-muted-foreground">
+              {s.pending.count} {s.pending.count === 1 ? "invoice" : "invoices"} awaiting payment
+            </p>
+            <div className="mt-2 border-t pt-2 text-sm">
               {nextDue ? (
-                <>
-                  <p className="text-muted-foreground">Next due</p>
-                  <Link
-                    href={`/dashboard/invoices/${nextDue.id}`}
-                    className="mt-1 flex items-baseline justify-between gap-3"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">
-                        {getClient(nextDue.clientId)?.name ?? "Unknown client"}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {nextDue.id} · {dueText(nextDue)}
-                      </span>
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                      {inr(nextDue.amount)}
-                    </span>
-                  </Link>
-                </>
+                <Link
+                  href={`/dashboard/invoices/${nextDue.id}`}
+                  className="flex items-baseline justify-between gap-3"
+                >
+                  <span className="min-w-0 truncate">
+                    <span className="text-muted-foreground">Next due · </span>
+                    <span className="font-medium">
+                      {titleCase(getClient(nextDue.clientId)?.name ?? "Unknown client")}
+                    </span>{" "}
+                    <span className="text-xs text-muted-foreground">{dueText(nextDue)}</span>
+                  </span>
+                  <span className="font-semibold tabular-nums">{inr(nextDue.amount)}</span>
+                </Link>
               ) : (
                 <p className="text-muted-foreground">No upcoming due dates.</p>
               )}
             </div>
           </section>
 
-          {/* Clients (gradient) */}
-          <Link
-            href="/dashboard/clients"
-            className="group relative flex min-h-52 flex-col justify-between overflow-hidden rounded-3xl bg-linear-to-br from-primary via-primary to-violet-700 p-5 text-white"
-          >
-            <div
-              aria-hidden
-              className="absolute -top-16 -right-16 size-56 rounded-full border border-white/15"
-            />
-            <div
-              aria-hidden
-              className="absolute -top-8 -right-8 size-40 rounded-full border border-white/20"
-            />
-            <div
-              aria-hidden
-              className="absolute top-2 right-2 size-24 rounded-full bg-white/10"
-            />
-            <div className="relative flex items-center justify-between">
-              <h3 className="flex items-center gap-3 text-base font-medium">
-                <span className="flex size-9 items-center justify-center rounded-full bg-white/20">
-                  <UsersIcon className="size-4" />
-                </span>
+          {/* Clients: same neutral card as the others */}
+          <section className={cn(card, "flex flex-col p-4")}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-base font-medium">
+                <IconBubble icon={UsersIcon} />
                 Clients
-              </h3>
-              <ArrowUpRightIcon className="size-5 opacity-70 transition group-hover:opacity-100" />
+              </div>
+              <Link
+                href="/dashboard/clients"
+                aria-label="Open clients"
+                className="text-sm font-medium text-primary"
+              >
+                View all
+              </Link>
             </div>
-            <div className="relative">
-              <p className="text-5xl font-semibold tracking-tight tabular-nums">
-                {s.clients.total}
-              </p>
-              <p className="mt-1 text-sm text-white/80">
-                {s.clients.total === 1 ? "client" : "clients"} in your list
-              </p>
-              <div className="mt-4 flex items-center">
+            <p className="mt-2 text-2xl font-medium tracking-tight tabular-nums">
+              {s.clients.total}
+            </p>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="flex items-center">
                 {clients.slice(0, 5).map((c, i) => (
-                  <span
+                  <ClientAvatar
                     key={c.id}
-                    title={c.name}
-                    className={cn(
-                      "flex size-8 items-center justify-center rounded-full bg-white text-xs font-semibold text-primary ring-2 ring-primary",
-                      i > 0 && "-ml-2"
-                    )}
-                  >
-                    {c.name[0]}
-                  </span>
+                    name={titleCase(c.name)}
+                    className={cn("size-8 ring-2 ring-card", i > 0 && "-ml-2")}
+                  />
                 ))}
                 {clients.length > 5 && (
-                  <span className="-ml-2 flex size-8 items-center justify-center rounded-full bg-white/25 text-xs font-medium ring-2 ring-primary">
+                  <span className="-ml-2 flex size-8 items-center justify-center rounded-full bg-muted text-xs font-medium ring-2 ring-card">
                     +{clients.length - 5}
                   </span>
                 )}
+                {clients.length === 0 && (
+                  <span className="text-sm text-muted-foreground">No clients yet</span>
+                )}
               </div>
+              {clients.length <= 2 && (
+                <Link
+                  href="/dashboard/clients?add=1"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-muted/70 px-3 text-sm font-medium"
+                >
+                  <PlusIcon className="size-3.5" /> Add client
+                </Link>
+              )}
             </div>
-          </Link>
+          </section>
 
           <RecentInvoicesCard
             invoices={invoices}
             onMarkPaid={markPaid}
-            className="col-span-2"
+            className="col-span-2 min-h-0 overflow-hidden"
           />
         </div>
       </div>

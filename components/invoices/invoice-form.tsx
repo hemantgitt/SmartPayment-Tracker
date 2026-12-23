@@ -154,6 +154,9 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
   const errors = validateInvoice(values, strict)
   const showErrors = submitted
   const formRef = React.useRef<HTMLFormElement>(null)
+  // Fields the user has left; their errors show before the first save attempt.
+  const [touched, setTouched] = React.useState<Set<string>>(new Set())
+  const seen = (id: string) => submitted || touched.has(id)
 
   const patch = (p: Partial<InvoiceFormValues>) =>
     setValues((v) => ({ ...v, ...p }))
@@ -225,11 +228,15 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
     <form
       ref={formRef}
       noValidate
+      onBlur={(e) => {
+        const id = (e.target as HTMLElement).id
+        if (id) setTouched((t) => (t.has(id) ? t : new Set(t).add(id)))
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         save("sent")
       }}
-      className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-32 lg:grid-cols-2 lg:gap-6"
+      className="grid items-start gap-5 **:data-[slot=input]:h-11 **:data-[slot=input]:rounded-xl **:data-[slot=input]:border-transparent **:data-[slot=input]:bg-muted/60 **:data-[slot=select-trigger]:h-11 **:data-[slot=select-trigger]:rounded-xl **:data-[slot=select-trigger]:border-transparent **:data-[slot=select-trigger]:bg-muted/60 **:data-[slot=textarea]:rounded-xl **:data-[slot=textarea]:border-transparent **:data-[slot=textarea]:bg-muted/60 max-md:pb-32 md:pb-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-x-6 lg:gap-y-0"
     >
       <ToggleGroup
         spacing={0}
@@ -249,7 +256,7 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
         ))}
       </ToggleGroup>
 
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5 lg:h-full lg:overflow-y-auto lg:pb-6 lg:pr-1">
         <div
           className={cn(
             "flex flex-col gap-5",
@@ -287,7 +294,7 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
             }
           >
             <FieldGroup>
-              <Field data-invalid={showErrors && !!errors.clientId}>
+              <Field data-invalid={seen("client") && !!errors.clientId}>
                 <FieldLabel htmlFor="client">Client</FieldLabel>
                 <Select
                   items={clientItems}
@@ -297,7 +304,7 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
                   <SelectTrigger
                     id="client"
                     className="w-full"
-                    aria-invalid={showErrors && !!errors.clientId}
+                    aria-invalid={seen("client") && !!errors.clientId}
                   >
                     <SelectValue placeholder="Select a client" />
                   </SelectTrigger>
@@ -309,7 +316,7 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
                     ))}
                   </SelectContent>
                 </Select>
-                {showErrors && <FieldError>{errors.clientId}</FieldError>}
+                {seen("client") && <FieldError>{errors.clientId}</FieldError>}
                 {client && (
                   <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 md:hidden">
                     <ClientAvatar name={client.name} />
@@ -381,7 +388,8 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
                   key={item.key}
                   index={i}
                   item={item}
-                  errors={showErrors ? errors.lineItems[i] : undefined}
+                  errors={errors.lineItems[i]}
+                  seen={seen}
                   amount={totals.lines[i]?.totalPaise ?? 0}
                   canRemove={values.items.length > 1}
                   onChange={(p) => patchItem(item.key, p)}
@@ -411,7 +419,7 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
                 }
               >
                 <PlusIcon />
-                Add new line
+                Add item
               </Button>
             </div>
           </Section>
@@ -451,52 +459,12 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
             </Field>
           </Section>
         </div>
-        <StickyActions className="flex flex-col-reverse gap-2 max-md:items-center sm:flex-row sm:justify-end">
-          <div className="mr-auto min-w-0 md:hidden">
-            <p className="text-xs text-muted-foreground">Total</p>
-            <p className="truncate text-lg leading-tight font-semibold tabular-nums">
-              {formatPaise(totals.totalPaise)}
-            </p>
-          </div>
-          <Link
-            href={cancelHref}
-            className={buttonVariants({
-              variant: "ghost",
-              className: "max-md:hidden",
-            })}
-          >
-            Cancel
-          </Link>
-          {isDraft ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                className="max-md:bg-card"
-                onClick={() => save("draft")}
-                disabled={saving}
-              >
-                {saving && savingAs === "draft" && <Loader2Icon className="animate-spin" />}
-                {saving && savingAs === "draft" ? "Saving…" : "Save draft"}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && savingAs === "sent" && <Loader2Icon className="animate-spin" />}
-                {saving && savingAs === "sent" ? "Saving…" : "Save & send"}
-              </Button>
-            </>
-          ) : (
-            <Button type="button" onClick={() => save("draft")} disabled={saving}>
-              {saving && <Loader2Icon className="animate-spin" />}
-              {saving ? "Saving…" : "Save changes"}
-            </Button>
-          )}
-        </StickyActions>
       </div>
 
       {/* Below the form on mobile (DOM order); beside it and sticky on desktop. */}
       <div
         className={cn(
-          "min-w-0 lg:sticky lg:top-4",
+          "min-w-0 lg:h-full lg:overflow-hidden",
           pane === "form" && "max-lg:hidden"
         )}
       >
@@ -507,7 +475,8 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
             Updates as you type
           </span>
         </div>
-        <InvoiceDocument
+        <FitToScreen>
+          <InvoiceDocument
           business={business}
           number={invoiceNumber}
           status={invoice?.status ?? "draft"}
@@ -519,7 +488,49 @@ export function InvoiceForm({ invoice, initialClientId }: { invoice?: Invoice; i
           intraState={intraState}
           notes={values.notes}
         />
+        </FitToScreen>
       </div>
+      {/* Sticky bottom bar */}
+      <StickyActions className="flex items-center gap-2 md:sticky md:bottom-0 md:z-30 md:-mx-6 md:border-t md:bg-background/95 md:px-6 md:py-3 md:backdrop-blur lg:col-span-2 md:justify-end">
+        <div className="mr-auto min-w-0">
+          <p className="text-xs text-muted-foreground">Total</p>
+          <p className="truncate text-lg leading-tight font-semibold tabular-nums">
+            {formatPaise(totals.totalPaise)}
+          </p>
+        </div>
+        <Link
+          href={cancelHref}
+          className={buttonVariants({
+            variant: "ghost",
+            className: "max-md:hidden",
+          })}
+        >
+          Cancel
+        </Link>
+        {isDraft ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="max-md:bg-card"
+              onClick={() => save("draft")}
+              disabled={saving}
+            >
+              {saving && savingAs === "draft" && <Loader2Icon className="animate-spin" />}
+              {saving && savingAs === "draft" ? "Saving…" : "Save draft"}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving && savingAs === "sent" && <Loader2Icon className="animate-spin" />}
+              {saving && savingAs === "sent" ? "Creating…" : "Create invoice"}
+            </Button>
+          </>
+        ) : (
+          <Button type="button" onClick={() => save("draft")} disabled={saving}>
+            {saving && <Loader2Icon className="animate-spin" />}
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        )}
+      </StickyActions>
     </form>
   )
 }
@@ -557,7 +568,8 @@ function Section({
 function LineItemRow({
   index,
   item,
-  errors = {},
+  errors: allErrors = {},
+  seen,
   amount,
   canRemove,
   onChange,
@@ -566,53 +578,40 @@ function LineItemRow({
   index: number
   item: LineItemFormValues
   errors?: LineItemErrors
+  seen: (id: string) => boolean
   amount: number
   canRemove: boolean
   onChange: (p: Partial<LineItemFormValues>) => void
   onRemove: () => void
 }) {
   const id = (f: string) => `${item.key}-${f}`
+  const errors: LineItemErrors = Object.fromEntries(
+    Object.entries(allErrors).filter(([f]) => seen(id(f === "description" ? "desc" : f === "quantity" ? "qty" : f === "discount" ? "disc" : f)))
+  )
   const n = index + 1
   // HSN and discount live under "More" on narrow screens; open it when they hold something or an error.
   const [more, setMore] = React.useState(false)
   const moreOpen =
     more || !!item.hsn || (item.discount.trim() !== "" && Number(item.discount) !== 0) || !!errors.discount
 
+  const colHead = index === 0 ? "" : "md:sr-only"
   return (
-    <div
-      role="group"
-      aria-label={`Item ${n}`}
-      className="@container flex flex-col gap-3 rounded-2xl bg-muted/40 p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900">
-          Item {n}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          Line total{" "}
-          <span className="font-semibold text-foreground tabular-nums">
-            {formatPaise(amount)}
-          </span>
-        </span>
-      </div>
-
-      <Field data-invalid={!!errors.description}>
-        <FieldLabel htmlFor={id("desc")}>Description</FieldLabel>
-        <Input
-          id={id("desc")}
-          value={item.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          aria-invalid={!!errors.description}
-          placeholder="Website design — homepage"
-          autoComplete="off"
-          enterKeyHint="next"
-        />
-        <FieldError>{errors.description}</FieldError>
-      </Field>
-
-      <div className="grid grid-cols-[0.8fr_1.4fr_1fr] gap-2.5">
+    <div role="group" aria-label={`Item ${n}`} className="@container flex flex-col gap-2 rounded-2xl bg-muted/40 p-3">
+      <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 md:grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_5.5rem_6rem_auto] md:items-start">
+        <Field data-invalid={!!errors.description} className="col-span-3 md:col-span-1">
+          <FieldLabel htmlFor={id("desc")} className={colHead}>Description</FieldLabel>
+          <Input
+            id={id("desc")}
+            value={item.description}
+            onChange={(e) => onChange({ description: e.target.value })}
+            aria-invalid={!!errors.description}
+            placeholder="Website design — homepage"
+            autoComplete="off"
+            enterKeyHint="next"
+          />
+        </Field>
         <Field data-invalid={!!errors.quantity}>
-          <FieldLabel htmlFor={id("qty")}>Qty</FieldLabel>
+          <FieldLabel htmlFor={id("qty")} className={colHead}>Qty</FieldLabel>
           <Input
             id={id("qty")}
             inputMode="decimal"
@@ -622,9 +621,8 @@ function LineItemRow({
             className="max-md:text-base"
           />
         </Field>
-
         <Field data-invalid={!!errors.rate}>
-          <FieldLabel htmlFor={id("rate")}>Rate (₹)</FieldLabel>
+          <FieldLabel htmlFor={id("rate")} className={colHead}>Rate (₹)</FieldLabel>
           <Input
             id={id("rate")}
             inputMode="decimal"
@@ -635,19 +633,10 @@ function LineItemRow({
             className="max-md:text-base"
           />
         </Field>
-
         <Field data-invalid={!!errors.gst}>
-          <FieldLabel htmlFor={id("gst")}>GST</FieldLabel>
-          <Select
-            items={gstItems}
-            value={item.gst}
-            onValueChange={(v) => onChange({ gst: v ?? "" })}
-          >
-            <SelectTrigger
-              id={id("gst")}
-              className="w-full max-md:text-base"
-              aria-invalid={!!errors.gst}
-            >
+          <FieldLabel htmlFor={id("gst")} className={colHead}>GST</FieldLabel>
+          <Select items={gstItems} value={item.gst} onValueChange={(v) => onChange({ gst: v ?? "" })}>
+            <SelectTrigger id={id("gst")} className="w-full max-md:text-base" aria-invalid={!!errors.gst}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -659,10 +648,28 @@ function LineItemRow({
             </SelectContent>
           </Select>
         </Field>
+        <div className="col-span-3 flex items-center justify-between gap-2 md:col-span-2 md:contents">
+          <div className={cn("flex flex-col md:items-end", index === 0 && "md:pt-[1.625rem]")}>
+            <span className="text-xs text-muted-foreground md:sr-only">Amount</span>
+            <span className="flex h-11 items-center text-sm font-semibold tabular-nums">{formatPaise(amount)}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onRemove}
+            disabled={!canRemove}
+            aria-label={`Remove item ${n}`}
+            className={cn("size-11", index === 0 && "md:mt-[1.625rem]")}
+          >
+            <Trash2Icon />
+          </Button>
+        </div>
       </div>
-      {(errors.quantity || errors.rate || errors.gst) && (
-        <p role="alert" className="-mt-1 text-sm text-destructive">
-          {errors.quantity ?? errors.rate ?? errors.gst}
+
+      {(errors.description || errors.quantity || errors.rate || errors.gst) && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.description ?? errors.quantity ?? errors.rate ?? errors.gst}
         </p>
       )}
 
@@ -670,56 +677,39 @@ function LineItemRow({
         type="button"
         onClick={() => setMore((m) => !m)}
         aria-expanded={moreOpen}
-        className="-my-1 flex h-11 w-fit items-center gap-1 text-sm font-medium text-primary @lg:hidden"
+        className="flex h-8 w-fit items-center gap-1 text-sm font-medium text-primary"
       >
         More
-        <ChevronDownIcon
-          className={cn("size-4 motion-safe:transition-transform", moreOpen && "rotate-180")}
-        />
+        <ChevronDownIcon className={cn("size-4 motion-safe:transition-transform", moreOpen && "rotate-180")} />
       </button>
-      <div className={cn("grid-cols-2 gap-2.5 @lg:grid", moreOpen ? "grid" : "hidden")}>
-        <Field>
-          <FieldLabel htmlFor={id("hsn")}>HSN / SAC</FieldLabel>
-          <Input
-            id={id("hsn")}
-            inputMode="numeric"
-            value={item.hsn}
-            onChange={(e) =>
-              onChange({ hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })
-            }
-            placeholder="998314"
-            autoComplete="off"
-            className="max-md:text-base"
-          />
-        </Field>
-        <Field data-invalid={!!errors.discount}>
-          <FieldLabel htmlFor={id("disc")}>Discount %</FieldLabel>
-          <Input
-            id={id("disc")}
-            inputMode="decimal"
-            value={item.discount}
-            onChange={(e) => onChange({ discount: e.target.value })}
-            aria-invalid={!!errors.discount}
-            className="max-md:text-base"
-          />
-          <FieldError>{errors.discount}</FieldError>
-        </Field>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Incl. GST</p>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onRemove}
-          disabled={!canRemove}
-          aria-label={`Remove item ${n}`}
-          className="h-11 px-3"
-        >
-          <Trash2Icon />
-          Remove
-        </Button>
-      </div>
+      {moreOpen && (
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field>
+            <FieldLabel htmlFor={id("hsn")}>HSN / SAC</FieldLabel>
+            <Input
+              id={id("hsn")}
+              inputMode="numeric"
+              value={item.hsn}
+              onChange={(e) => onChange({ hsn: e.target.value.replace(/\D/g, "").slice(0, 8) })}
+              placeholder="998314"
+              autoComplete="off"
+              className="max-md:text-base"
+            />
+          </Field>
+          <Field data-invalid={!!errors.discount}>
+            <FieldLabel htmlFor={id("disc")}>Discount %</FieldLabel>
+            <Input
+              id={id("disc")}
+              inputMode="decimal"
+              value={item.discount}
+              onChange={(e) => onChange({ discount: e.target.value })}
+              aria-invalid={!!errors.discount}
+              className="max-md:text-base"
+            />
+            <FieldError>{errors.discount}</FieldError>
+          </Field>
+        </div>
+      )}
     </div>
   )
 }
@@ -784,5 +774,47 @@ function TotalsSummary({
         </p>
       )}
     </section>
+  )
+}
+
+/** Scales its children down (never up) so the whole invoice fits the width and the visible height. */
+function FitToScreen({ children }: { children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const inner = React.useRef<HTMLDivElement>(null)
+  const [fit, setFit] = React.useState({ scale: 1, height: 0 })
+
+  React.useLayoutEffect(() => {
+    const measure = () => {
+      if (!box.current || !inner.current) return
+      const w = inner.current.offsetWidth
+      const h = inner.current.offsetHeight
+      if (!w || !h) return
+      const wide = window.matchMedia("(min-width: 1024px)").matches
+      // Room left under the sticky top (5rem) and above the bottom bar + heading (~9rem).
+      const availH = wide ? window.innerHeight - 15 * 16 : Infinity
+      const scale = Math.min(1, availH / h)
+      setFit((f) => (f.scale === scale && f.height === h * scale ? f : { scale, height: h * scale }))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (box.current) ro.observe(box.current)
+    if (inner.current) ro.observe(inner.current)
+    window.addEventListener("resize", measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [])
+
+  return (
+    <div ref={box} className="w-full" style={fit.height ? { height: fit.height } : undefined}>
+      <div
+        ref={inner}
+        className="mx-auto w-full origin-top"
+        style={{ transform: `scale(${fit.scale})` }}
+      >
+        {children}
+      </div>
+    </div>
   )
 }

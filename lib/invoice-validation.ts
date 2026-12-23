@@ -40,8 +40,8 @@ export const NOTES_MAX = 500
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
- * `strict` (sending, or editing an invoice that is already out): the item needs a description and a rate.
- * A draft (strict = false) may leave those blank; what is typed must still be a valid number.
+ * `strict` (sending, or editing an invoice that is already out): the item needs a description.
+ * Every item needs a rate above ₹0. A draft (strict = false) may leave the description blank; what is typed must still be a valid number.
  */
 export function validateLineItem(item: LineItemFormValues, strict = true): LineItemErrors {
   const e: LineItemErrors = {}
@@ -54,10 +54,10 @@ export function validateLineItem(item: LineItemFormValues, strict = true): LineI
   else if (Math.round(qty * 1000) / 1000 !== qty) e.quantity = "Up to 3 decimal places."
 
   const rate = rupeesToPaise(item.rate)
-  if (!item.rate.trim()) {
-    if (strict) e.rate = "Enter a rate."
-  } else if (rate === null) e.rate = "Enter an amount like 1500 or 1500.50."
-  else if (strict && rate === 0) e.rate = "Must be more than ₹0."
+  // A rate above ₹0 is needed even for drafts.
+  if (!item.rate.trim()) e.rate = "Enter a rate."
+  else if (rate === null) e.rate = "Enter an amount like 1500 or 1500.50."
+  else if (rate === 0) e.rate = "Must be more than ₹0."
 
   const disc = Number(item.discount.trim() === "" ? "0" : item.discount)
   if (!Number.isFinite(disc)) e.discount = "Enter a percentage."
