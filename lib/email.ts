@@ -1,6 +1,7 @@
 /**
  * Sends an email through Resend (https://resend.com) with a plain fetch.
- * Needs RESEND_KEY (RESEND_API_KEY also works); EMAIL_FROM is optional (defaults to Resend's test sender, which only delivers to your own address).
+ * Needs RESEND_KEY (RESEND_API_KEY also works); EMAIL_FROM is optional (defaults to Resend's test sender,
+ * which only delivers to the email address of your Resend account until you verify a domain).
  * Without a key (local dev) the message is printed to the server console instead.
  */
 export async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
